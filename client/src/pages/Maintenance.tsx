@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, Plus, Pencil, Trash2, Calendar, DollarSign, Wrench, User, TrendingUp, TrendingDown, AlertTriangle, Award, BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useSite } from "@/contexts/SiteContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +32,7 @@ import { MaintenanceDashboard } from "./maintenance/components/MaintenanceDashbo
 export default function MaintenancePage() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
+  const { selectedSiteId } = useSite();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
@@ -53,17 +55,17 @@ export default function MaintenancePage() {
 
   // Fetch maintenance records
   const { data: maintenanceRecords = [], isLoading: isLoadingRecords } = useQuery<Maintenance[]>({
-    queryKey: ["/api/maintenance"],
+    queryKey: ["/api/maintenance", { siteId: selectedSiteId }],
   });
 
   // Fetch vehicles
   const { data: vehicles = [] } = useQuery<Vehicle[]>({
-    queryKey: ["/api/vehicles"],
+    queryKey: ["/api/vehicles", { siteId: selectedSiteId }],
   });
 
   // Fetch categories
   const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
+    queryKey: ["/api/categories", { siteId: selectedSiteId }],
   });
 
   // Fetch vehicle maintenance breakdown
@@ -101,8 +103,8 @@ export default function MaintenancePage() {
       return apiRequest("POST", "/api/maintenance", data);
     },
     onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats", { siteId: selectedSiteId }] });
       resetForm();
       
       const totalParts = (data.parts?.length || 0) + 1;
@@ -136,8 +138,8 @@ export default function MaintenancePage() {
       return apiRequest("PUT", `/api/maintenance/${id}`, updateData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats", { siteId: selectedSiteId }] });
       setEditDialogOpen(false);
       setEditingRecord(null);
       resetForm();
@@ -161,8 +163,8 @@ export default function MaintenancePage() {
       return apiRequest("DELETE", `/api/maintenance/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats", { siteId: selectedSiteId }] });
       setDeleteDialogOpen(false);
       setRecordToDelete(null);
       toast({
@@ -351,6 +353,7 @@ export default function MaintenancePage() {
 
       {/* Analytics Dashboard */}
       <MaintenanceDashboard 
+        selectedSiteId={selectedSiteId}
         onVehicleClick={(vehicleId) => {
           const vehicle = vehicles.find(v => v.vehicleId === vehicleId);
           if (vehicle) {

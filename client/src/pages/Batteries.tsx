@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, Plus, Trash2, Calendar, Hash, Tag, Truck, Battery as BatteryIcon, FileDown, Download, Upload } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useSite } from "@/contexts/SiteContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +27,7 @@ import { format } from "date-fns";
 export default function Batteries() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
+  const { selectedSiteId } = useSite();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [batteryToDelete, setBatteryToDelete] = useState<string | null>(null);
@@ -41,24 +43,24 @@ export default function Batteries() {
 
   // Fetch batteries
   const { data: batteries = [], isLoading: isLoadingBatteries } = useQuery<Battery[]>({
-    queryKey: ["/api/batteries"],
+    queryKey: ["/api/batteries", { siteId: selectedSiteId }],
   });
 
   // Fetch vehicles
   const { data: vehicles = [] } = useQuery<Vehicle[]>({
-    queryKey: ["/api/vehicles"],
+    queryKey: ["/api/vehicles", { siteId: selectedSiteId }],
   });
 
   // Fetch categories
   const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
+    queryKey: ["/api/categories", { siteId: selectedSiteId }],
   });
 
   // Create battery mutation
   const createBatteryMutation = useMutation({
     mutationFn: async (data: {
-      newBatteryNo: string;
-      oldBatteryNo: string;
+      newBatteryNo?: string;
+      oldBatteryNo?: string;
       fittingDate: Date;
       purchaseDate?: Date;
       category: string;
@@ -67,8 +69,8 @@ export default function Batteries() {
       return apiRequest("POST", "/api/batteries", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats", { siteId: selectedSiteId }] });
       setNewBatteryNo("");
       setOldBatteryNo("");
       setFittingDate("");
@@ -95,8 +97,8 @@ export default function Batteries() {
       return apiRequest("DELETE", `/api/batteries/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats", { siteId: selectedSiteId }] });
       setDeleteDialogOpen(false);
       setBatteryToDelete(null);
       toast({
@@ -130,8 +132,8 @@ export default function Batteries() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats", { siteId: selectedSiteId }] });
       toast({
         title: "Import Complete",
         description: `Successfully imported ${data.success} battery(s). ${data.failed > 0 ? `${data.failed} failed.` : ''}`,

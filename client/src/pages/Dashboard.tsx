@@ -53,6 +53,7 @@ import {
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useSite } from "@/contexts/SiteContext";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertVehicleSchema } from "@shared/schema";
@@ -114,6 +115,7 @@ type StatusFilter = "all" | "ok" | "dueSoon" | "overdue";
 export default function Dashboard() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
+  const { selectedSiteId } = useSite();
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -138,11 +140,11 @@ export default function Dashboard() {
   });
 
   const { data: apiVehicles = [], isLoading, isError } = useQuery<ApiVehicle[]>({
-    queryKey: ["/api/vehicles"],
+    queryKey: ["/api/vehicles", { siteId: selectedSiteId }],
   });
 
   const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
+    queryKey: ["/api/categories", { siteId: selectedSiteId }],
   });
 
   const { data: tyreStats } = useQuery<{
@@ -152,7 +154,7 @@ export default function Dashboard() {
     total: number;
     ranges: { recent: string; medium: string; old: string };
   }>({
-    queryKey: ["/api/tyres/stats"],
+    queryKey: ["/api/tyres/stats", { siteId: selectedSiteId }],
   });
 
   const { data: batteryStats } = useQuery<{
@@ -162,7 +164,7 @@ export default function Dashboard() {
     total: number;
     ranges: { recent: string; medium: string; old: string };
   }>({
-    queryKey: ["/api/batteries/stats"],
+    queryKey: ["/api/batteries/stats", { siteId: selectedSiteId }],
   });
 
   const vehicles = useMemo(() => 
@@ -183,7 +185,7 @@ export default function Dashboard() {
       return apiRequest("PUT", `/api/vehicles/${apiVehicle.id}/hours`, { currentHours });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles", { siteId: selectedSiteId }] });
       toast({
         title: "Success",
         description: "Vehicle hours updated successfully",
@@ -203,7 +205,7 @@ export default function Dashboard() {
       return apiRequest("POST", "/api/vehicles", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles", { siteId: selectedSiteId }] });
       setAddDialogOpen(false);
       addVehicleForm.reset();
       toast({
@@ -225,7 +227,7 @@ export default function Dashboard() {
       return apiRequest("DELETE", `/api/vehicles/${dbId}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles", { siteId: selectedSiteId }] });
       setDeleteDialogOpen(false);
       setVehicleToDelete(null);
       toast({
@@ -260,7 +262,7 @@ export default function Dashboard() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles", { siteId: selectedSiteId }] });
       setImportResults(data);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';

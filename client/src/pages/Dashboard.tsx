@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown } from "lucide-react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -7,6 +7,7 @@ import CategoryFilter, { VehicleCategory } from "@/components/CategoryFilter";
 import VehicleCard, { Vehicle, VehicleService } from "@/components/VehicleCard";
 import UpdateHoursDialog from "@/components/UpdateHoursDialog";
 import VehicleDetailDialog from "@/components/VehicleDetailDialog";
+import CreateCategoryDialog from "@/components/CreateCategoryDialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Category } from "@shared/schema";
@@ -121,6 +122,7 @@ export default function Dashboard() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [createCategoryDialogOpen, setCreateCategoryDialogOpen] = useState(false);
   const [vehicleToDelete, setVehicleToDelete] = useState<{ id: string; dbId: string } | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importResults, setImportResults] = useState<any>(null);
@@ -471,6 +473,17 @@ export default function Dashboard() {
                 className="hidden"
                 data-testid="input-file-upload"
               />
+              {isOwner && (
+                <Button 
+                  variant="outline" 
+                  size="default"
+                  onClick={() => setCreateCategoryDialogOpen(true)}
+                  data-testid="button-create-category"
+                >
+                  <Tag className="h-4 w-4 mr-2" />
+                  Create Category
+                </Button>
+              )}
               <Button 
                 variant="default" 
                 size="default"
@@ -743,6 +756,11 @@ export default function Dashboard() {
           </DialogContent>
         </Dialog>
       )}
+
+      <CreateCategoryDialog
+        open={createCategoryDialogOpen}
+        onOpenChange={setCreateCategoryDialogOpen}
+      />
     </div>
   );
 }

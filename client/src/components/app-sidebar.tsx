@@ -1,4 +1,4 @@
-import { Home, Settings, FileText, Hash, Battery } from "lucide-react";
+import { Home, Settings, FileText, Hash, Battery, Wrench } from "lucide-react";
 import { useLocation } from "wouter";
 import {
   Sidebar,
@@ -27,6 +27,11 @@ const menuItems = [
     title: "Batteries",
     url: "/batteries",
     icon: Battery,
+  },
+  {
+    title: "Maintenance",
+    url: "/maintenance",
+    icon: Wrench,
   },
   {
     title: "Settings",

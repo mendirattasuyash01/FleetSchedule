@@ -73,6 +73,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/sites", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sites = await storage.getSitesForUser(userId);
+      res.json(sites);
+    } catch (error) {
+      console.error("Error fetching sites:", error);
+      res.status(500).json({ message: "Failed to fetch sites" });
+    }
+  });
+
   app.get("/api/vehicles", isAuthenticated, async (req: any, res) => {
     try {
       const scope = buildSiteScope(req.user);

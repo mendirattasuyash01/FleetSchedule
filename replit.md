@@ -151,7 +151,12 @@ Preferred communication style: Simple, everyday language.
 - View detailed service schedules for each vehicle
 - Update vehicle hour meters
 - Visual status indicators (OK, Due Soon, Overdue)
-- Service interval tracking (500, 2500, 3500, 4500, 6500, 7000, 2000, 5000 hours)
+- Category-specific service schedules stored in `category_service_schedules` table
+- Each category has custom service types (e.g., "Oil Service" @500h, "Filter Service" @2000h, "100 Service" @2500h)
+- Track both service hours AND service dates for each service record
+- Edit service records to update last service hours and dates
+- System automatically calculates next due hours based on last service + interval
+- Real-time UI updates when service records are edited (selectedVehicle derived from query cache)
 
 **Cloud Storage Integration**:
 - **Settings Page**: Centralized location to manage cloud storage connections
@@ -167,12 +172,29 @@ Preferred communication style: Simple, everyday language.
 - **Status Tracking**: Real-time connection status (Connected/Disconnected/Error)
 
 **Recent Updates (November 2025)**:
+- **Service Date Tracking**: Added lastServiceDate field to service records
+  - Service records now track both hours and dates
+  - Service detail table displays last service date and calculates due dates
+  - Edit dialog allows updating both hours and dates
+  - Nullable date field with proper Zod validation (`.nullable()` required)
+- **Category-Specific Service Schedules**: Implemented custom service types per category
+  - Created `category_service_schedules` table linking categories to service definitions
+  - Each category has 9 service types (Oil Service, Filter Service, 100/200/300/400/500/600 Service, Valve Adjustment)
+  - New vehicles automatically get service records based on category schedules
+  - Service schedules must be seeded when creating new categories (POST /api/categories includes auto-seeding)
+- **State Management Fix**: Changed selectedVehicle to selectedVehicleId with derived object
+  - Vehicle detail dialog now derives vehicle from react-query cache using ID
+  - Ensures UI updates immediately after service record mutations
+  - No need to manually update local state or close/reopen dialog
+- **Display Fixes**: Fixed VehicleDetailDialog to use actual service.type from database
+  - Previously generated generic types like "500 Hours Service"
+  - Now displays descriptive names like "Oil Service", "Filter Service", etc.
 - **Custom Category Management**: Implemented full CRUD for vehicle categories
   - Settings page UI for adding/deleting categories
   - Dynamic category filters and dropdowns throughout app
   - Server-side validation (slug format, duplicate prevention, referential integrity)
   - Prevents deletion of categories in use by vehicles
-  - Auto-seeding of default categories on first load
+  - Default categories auto-seeded on first load: Loader, Tipper, Drill, Kobelco, JCB, Hyva
 - Implemented sidebar navigation using Shadcn UI components
 - Created Settings page for cloud storage management
 - Added cloud integrations database schema and API endpoints

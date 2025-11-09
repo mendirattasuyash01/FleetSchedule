@@ -137,9 +137,27 @@ Preferred communication style: Simple, everyday language.
 - Visual status indicators (OK, Due Soon, Overdue)
 - Service interval tracking (500, 2500, 3500, 4500, 6500, 7000, 2000, 5000 hours)
 
+**Cloud Storage Integration**:
+- **Settings Page**: Centralized location to manage cloud storage connections
+- **Google Sheets Integration**: Connect to sync vehicle data to Google Sheets
+  - Manual sync with one-click trigger
+  - Optional auto-sync toggle
+  - Last sync timestamp tracking
+- **OneDrive Integration**: Connect to sync vehicle data to OneDrive Excel files
+  - Manual sync with one-click trigger
+  - Optional auto-sync toggle
+  - Last sync timestamp tracking
+- **Security**: OAuth credentials stored server-side only, never exposed to client
+- **Status Tracking**: Real-time connection status (Connected/Disconnected/Error)
+
 **Recent Updates (November 2025)**:
+- Implemented sidebar navigation using Shadcn UI components
+- Created Settings page for cloud storage management
+- Added cloud integrations database schema and API endpoints
 - Implemented vehicle add/delete functionality
-- Added CSV import/export for fleet data management
+- Added CSV and Excel import/export for fleet data management
+- Added downloadable templates (CSV and Excel formats)
 - Fixed N+1 query issue in vehicle fetching (now uses batched queries)
 - Added Zod validation for all mutation endpoints
 - Enhanced error handling with proper user feedback
+- Prepared infrastructure for Google Sheets and OneDrive OAuth integration

@@ -13,12 +13,15 @@ import {
   type CategoryServiceSchedule,
   type InsertCategoryServiceSchedule,
   type UpdateServiceRecord,
+  type User,
+  type UpsertUser,
   vehicles,
   serviceRecords,
   serviceHistory,
   cloudIntegrations,
   categories,
-  categoryServiceSchedules
+  categoryServiceSchedules,
+  users
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray, desc } from "drizzle-orm";
@@ -60,6 +63,10 @@ export interface IStorage {
   getCategoryServiceSchedules(categoryName: string): Promise<CategoryServiceSchedule[]>;
   createCategoryServiceSchedule(schedule: InsertCategoryServiceSchedule): Promise<CategoryServiceSchedule>;
   deleteCategoryServiceSchedules(categoryName: string): Promise<boolean>;
+  
+  // User operations
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -256,6 +263,26 @@ export class DatabaseStorage implements IStorage {
   async deleteCategoryServiceSchedules(categoryName: string): Promise<boolean> {
     const result = await db.delete(categoryServiceSchedules).where(eq(categoryServiceSchedules.categoryName, categoryName)).returning();
     return result.length > 0;
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
   }
 }
 

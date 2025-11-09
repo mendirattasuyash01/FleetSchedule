@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, index, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -108,6 +108,22 @@ export const batteries = pgTable(
   (table) => [index("IDX_batteries_fitting_date").on(table.fittingDate)],
 );
 
+export const maintenance = pgTable(
+  "maintenance",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    partName: text("part_name").notNull(),
+    price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+    mechanicName: text("mechanic_name").notNull(),
+    maintenanceDate: timestamp("maintenance_date").notNull(),
+    category: text("category").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_maintenance_date").on(table.maintenanceDate)],
+);
+
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
 });
@@ -186,6 +202,15 @@ export const insertBatterySchema = createInsertSchema(batteries).omit({
   }
 );
 
+export const insertMaintenanceSchema = createInsertSchema(maintenance).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  maintenanceDate: z.coerce.date(),
+  price: z.coerce.number().min(0, "Price must be positive"),
+  notes: z.string().optional(),
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -206,3 +231,5 @@ export type Tyre = typeof tyres.$inferSelect;
 export type InsertTyre = z.infer<typeof insertTyreSchema>;
 export type Battery = typeof batteries.$inferSelect;
 export type InsertBattery = z.infer<typeof insertBatterySchema>;
+export type Maintenance = typeof maintenance.$inferSelect;
+export type InsertMaintenance = z.infer<typeof insertMaintenanceSchema>;

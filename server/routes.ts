@@ -6,6 +6,7 @@ import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
 import * as XLSX from "xlsx";
+import { setupAuth, isAuthenticated, isOwner } from "./replitAuth";
 
 // Configure multer for CSV and Excel uploads with security limits
 const upload = multer({
@@ -33,8 +34,20 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Get all vehicles with their service records
-  app.get("/api/vehicles", async (req, res) => {
+  await setupAuth(app);
+
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.get("/api/vehicles", isAuthenticated, async (req, res) => {
     try {
       const vehicles = await storage.getAllVehicles();
       
@@ -68,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV/Excel Import - Must come before /:id route
-  app.post("/api/vehicles/import", upload.single('file'), async (req, res) => {
+  app.post("/api/vehicles/import", isAuthenticated, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
@@ -157,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Export - Must come before /:id route
-  app.get("/api/vehicles/export", async (req, res) => {
+  app.get("/api/vehicles/export", isAuthenticated, async (req, res) => {
     try {
       const vehicles = await storage.getAllVehicles();
       
@@ -219,7 +232,7 @@ DRILL-001,drill,800`;
   });
 
   // Get single vehicle with service records
-  app.get("/api/vehicles/:id", async (req, res) => {
+  app.get("/api/vehicles/:id", isAuthenticated, async (req, res) => {
     try {
       const vehicle = await storage.getVehicle(req.params.id);
       
@@ -240,7 +253,7 @@ DRILL-001,drill,800`;
   });
 
   // Create new vehicle
-  app.post("/api/vehicles", async (req, res) => {
+  app.post("/api/vehicles", isAuthenticated, async (req, res) => {
     try {
       const validatedData = insertVehicleSchema.parse(req.body);
       
@@ -277,7 +290,7 @@ DRILL-001,drill,800`;
   });
 
   // Update vehicle hours
-  app.put("/api/vehicles/:id/hours", async (req, res) => {
+  app.put("/api/vehicles/:id/hours", isAuthenticated, isOwner, async (req, res) => {
     try {
       const updateHoursSchema = z.object({
         currentHours: z.number().min(0, "Hours must be non-negative"),
@@ -339,7 +352,7 @@ DRILL-001,drill,800`;
   });
 
   // Update service record
-  app.put("/api/service-records/:id", async (req, res) => {
+  app.put("/api/service-records/:id", isAuthenticated, isOwner, async (req, res) => {
     try {
       const updateSchema = z.object({
         lastServiceHours: z.coerce.number().min(0, "Hours must be non-negative").optional(),
@@ -373,7 +386,7 @@ DRILL-001,drill,800`;
   });
 
   // Delete vehicle
-  app.delete("/api/vehicles/:id", async (req, res) => {
+  app.delete("/api/vehicles/:id", isAuthenticated, isOwner, async (req, res) => {
     try {
       const deleted = await storage.deleteVehicle(req.params.id);
       
@@ -389,7 +402,7 @@ DRILL-001,drill,800`;
   });
 
   // Cloud Integrations - Get all integrations
-  app.get("/api/settings/integrations", async (req, res) => {
+  app.get("/api/settings/integrations", isAuthenticated, isOwner, async (req, res) => {
     try {
       let integrations = await storage.getAllCloudIntegrations();
       
@@ -534,7 +547,7 @@ DRILL-001,drill,800`;
   }
 
   // Categories - Get all categories
-  app.get("/api/categories", async (req, res) => {
+  app.get("/api/categories", isAuthenticated, async (req, res) => {
     try {
       let allCategories = await storage.getAllCategories();
       
@@ -565,7 +578,7 @@ DRILL-001,drill,800`;
   });
 
   // Create new category
-  app.post("/api/categories", async (req, res) => {
+  app.post("/api/categories", isAuthenticated, isOwner, async (req, res) => {
     try {
       const { name, displayName } = req.body;
       
@@ -609,7 +622,7 @@ DRILL-001,drill,800`;
   });
 
   // Delete category
-  app.delete("/api/categories/:id", async (req, res) => {
+  app.delete("/api/categories/:id", isAuthenticated, isOwner, async (req, res) => {
     try {
       const { id } = req.params;
       

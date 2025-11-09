@@ -65,6 +65,7 @@ export interface IStorage {
   deleteCategoryServiceSchedules(categoryName: string): Promise<boolean>;
   
   // User operations
+  getAllUsers(): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
 }
@@ -263,6 +264,10 @@ export class DatabaseStorage implements IStorage {
   async deleteCategoryServiceSchedules(categoryName: string): Promise<boolean> {
     const result = await db.delete(categoryServiceSchedules).where(eq(categoryServiceSchedules.categoryName, categoryName)).returning();
     return result.length > 0;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
   }
 
   async getUser(id: string): Promise<User | undefined> {

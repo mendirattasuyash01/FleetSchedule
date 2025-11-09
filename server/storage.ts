@@ -614,6 +614,7 @@ export class DatabaseStorage implements IStorage {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 
+    // Get main maintenance records
     const records = await db
       .select({
         maintenanceDate: maintenance.maintenanceDate,
@@ -622,13 +623,15 @@ export class DatabaseStorage implements IStorage {
       .from(maintenance)
       .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`);
 
+    // Get parts costs by joining with maintenance table to get dates
     const parts = await db
       .select({
-        maintenanceDate: maintenanceParts.maintenanceDate,
+        maintenanceDate: maintenance.maintenanceDate,
         price: maintenanceParts.price,
       })
       .from(maintenanceParts)
-      .where(sql`${maintenanceParts.maintenanceDate} >= ${cutoffDate}`);
+      .innerJoin(maintenance, eq(maintenanceParts.maintenanceId, maintenance.id))
+      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`);
 
     const costByDate = new Map<string, number>();
 

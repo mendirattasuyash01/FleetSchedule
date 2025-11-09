@@ -142,22 +142,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined> {
+    console.log(`[Storage] Updating service record ${id} with data:`, data);
+    
     const currentRecord = await db
       .select()
       .from(serviceRecords)
       .where(eq(serviceRecords.id, id))
       .limit(1);
     
+    console.log(`[Storage] Current record:`, currentRecord[0]);
+    
     if (currentRecord.length > 0 && currentRecord[0]) {
       const record = currentRecord[0];
-      if (record.lastServiceHours > 0 || record.lastServiceDate) {
-        await this.createServiceHistory({
-          vehicleId: record.vehicleId,
-          serviceType: record.serviceType,
-          serviceHours: record.lastServiceHours,
-          serviceDate: record.lastServiceDate,
-          interval: record.interval,
-        });
+      const shouldCreateHistory = record.lastServiceHours > 0 || record.lastServiceDate;
+      console.log(`[Storage] Should create history: ${shouldCreateHistory} (hours: ${record.lastServiceHours}, date: ${record.lastServiceDate})`);
+      
+      if (shouldCreateHistory) {
+        console.log(`[Storage] Creating history entry for service type: ${record.serviceType}`);
+        try {
+          const historyEntry = await this.createServiceHistory({
+            vehicleId: record.vehicleId,
+            serviceType: record.serviceType,
+            serviceHours: record.lastServiceHours,
+            serviceDate: record.lastServiceDate,
+            interval: record.interval,
+          });
+          console.log(`[Storage] History entry created:`, historyEntry.id);
+        } catch (error) {
+          console.error(`[Storage] Error creating history:`, error);
+          throw error;
+        }
       }
     }
     
@@ -166,6 +180,7 @@ export class DatabaseStorage implements IStorage {
       .set(data)
       .where(eq(serviceRecords.id, id))
       .returning();
+    console.log(`[Storage] Service record updated:`, result[0]);
     return result[0];
   }
 

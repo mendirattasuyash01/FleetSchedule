@@ -124,8 +124,8 @@ export default function VehicleDetailDialog({
     interval: number;
     createdAt: string;
   }>>({
-    queryKey: [`/api/vehicles/${vehicle?.dbId}/service-history`],
-    enabled: !!vehicle?.dbId && open,
+    queryKey: vehicle?.dbId ? [`/api/vehicles/${vehicle.dbId}/service-history`] : [],
+    enabled: !!vehicle?.dbId,
   });
 
   if (!vehicle) return null;

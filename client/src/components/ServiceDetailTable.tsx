@@ -115,6 +115,7 @@ export default function ServiceDetailTable({ services, currentHours, onEditServi
                         variant="ghost"
                         size="icon"
                         onClick={() => onEditService(service.id)}
+                        aria-label={`Edit ${service.type} service`}
                         data-testid={`button-edit-service-${service.id}`}
                       >
                         <Pencil className="h-4 w-4" />

@@ -80,8 +80,8 @@ export const users = pgTable("users", {
 
 export const tyres = pgTable("tyres", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  newTyreNo: text("new_tyre_no").notNull().unique(),
-  oldTyreNo: text("old_tyre_no").notNull().unique(),
+  newTyreNo: text("new_tyre_no").unique(),
+  oldTyreNo: text("old_tyre_no").unique(),
   fittingDate: timestamp("fitting_date").notNull(),
   category: text("category").notNull(),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
@@ -90,8 +90,8 @@ export const tyres = pgTable("tyres", {
 
 export const batteries = pgTable("batteries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  newBatteryNo: text("new_battery_no").notNull().unique(),
-  oldBatteryNo: text("old_battery_no").notNull().unique(),
+  newBatteryNo: text("new_battery_no").unique(),
+  oldBatteryNo: text("old_battery_no").unique(),
   fittingDate: timestamp("fitting_date").notNull(),
   category: text("category").notNull(),
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
@@ -149,14 +149,30 @@ export const insertTyreSchema = createInsertSchema(tyres).omit({
   createdAt: true,
 }).extend({
   fittingDate: z.coerce.date(),
-});
+  newTyreNo: z.string().optional(),
+  oldTyreNo: z.string().optional(),
+}).refine(
+  (data) => data.newTyreNo || data.oldTyreNo,
+  {
+    message: "At least one tyre number (new or old) is required",
+    path: ["newTyreNo"],
+  }
+);
 
 export const insertBatterySchema = createInsertSchema(batteries).omit({
   id: true,
   createdAt: true,
 }).extend({
   fittingDate: z.coerce.date(),
-});
+  newBatteryNo: z.string().optional(),
+  oldBatteryNo: z.string().optional(),
+}).refine(
+  (data) => data.newBatteryNo || data.oldBatteryNo,
+  {
+    message: "At least one battery number (new or old) is required",
+    path: ["newBatteryNo"],
+  }
+);
 
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;

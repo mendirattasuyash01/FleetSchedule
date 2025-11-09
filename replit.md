@@ -160,4 +160,12 @@ Preferred communication style: Simple, everyday language.
 - Fixed N+1 query issue in vehicle fetching (now uses batched queries)
 - Added Zod validation for all mutation endpoints
 - Enhanced error handling with proper user feedback
+- Added status filtering: Click status cards (OK, Due Soon, Overdue) to filter vehicle list
 - Prepared infrastructure for Google Sheets and OneDrive OAuth integration
+
+**Cloud Integration Notes**:
+- Google Sheets connector integration was dismissed by user
+- OneDrive connector is available but not yet set up
+- If cloud sync is needed in future, options are:
+  1. Complete OAuth integration setup through Replit connectors
+  2. Use API credentials stored as secrets for custom integration

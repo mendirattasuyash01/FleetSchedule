@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2 } from "lucide-react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -9,6 +9,12 @@ import UpdateHoursDialog from "@/components/UpdateHoursDialog";
 import VehicleDetailDialog from "@/components/VehicleDetailDialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { 
   Dialog, 
   DialogContent, 
@@ -324,6 +330,31 @@ export default function Dashboard() {
     }
   };
 
+  const handleDownloadTemplate = async (format: 'csv' | 'excel') => {
+    try {
+      const response = await fetch(`/api/vehicles/template?format=${format}`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = format === 'excel' ? 'vehicle-template.xlsx' : 'vehicle-template.csv';
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast({
+        title: "Template Downloaded",
+        description: `${format === 'excel' ? 'Excel' : 'CSV'} template downloaded successfully`,
+      });
+    } catch (error) {
+      toast({
+        title: "Download Failed",
+        description: "Failed to download template",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -361,6 +392,32 @@ export default function Dashboard() {
               </p>
             </div>
             <div className="flex gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="default"
+                    data-testid="button-download-template"
+                  >
+                    <FileDown className="h-4 w-4 mr-2" />
+                    Download Template
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem 
+                    onClick={() => handleDownloadTemplate('csv')}
+                    data-testid="menu-item-template-csv"
+                  >
+                    CSV Template
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => handleDownloadTemplate('excel')}
+                    data-testid="menu-item-template-excel"
+                  >
+                    Excel Template
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button 
                 variant="outline" 
                 size="default"
@@ -383,7 +440,7 @@ export default function Dashboard() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv"
+                accept=".csv,.xls,.xlsx"
                 onChange={handleFileSelect}
                 className="hidden"
                 data-testid="input-file-upload"

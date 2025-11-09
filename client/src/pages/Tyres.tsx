@@ -33,6 +33,7 @@ export default function Tyres() {
   const [newTyreNo, setNewTyreNo] = useState("");
   const [oldTyreNo, setOldTyreNo] = useState("");
   const [fittingDate, setFittingDate] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState("");
 
@@ -57,6 +58,7 @@ export default function Tyres() {
       newTyreNo: string;
       oldTyreNo: string;
       fittingDate: Date;
+      purchaseDate?: Date;
       category: string;
       vehicleId: string;
     }) => {
@@ -64,9 +66,11 @@ export default function Tyres() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats"] });
       setNewTyreNo("");
       setOldTyreNo("");
       setFittingDate("");
+      setPurchaseDate("");
       setSelectedCategory("");
       setSelectedVehicle("");
       toast({
@@ -131,6 +135,7 @@ export default function Tyres() {
       newTyreNo: newTyreNo || undefined,
       oldTyreNo: oldTyreNo || undefined,
       fittingDate: new Date(fittingDate),
+      purchaseDate: purchaseDate ? new Date(purchaseDate) : undefined,
       category: selectedCategory,
       vehicleId: selectedVehicle,
     });
@@ -227,6 +232,17 @@ export default function Tyres() {
                     value={fittingDate}
                     onChange={(e) => setFittingDate(e.target.value)}
                     data-testid="input-fitting-date"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="purchaseDate">Purchase Date</Label>
+                  <Input
+                    id="purchaseDate"
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    data-testid="input-purchase-date"
                   />
                 </div>
 
@@ -352,8 +368,14 @@ export default function Tyres() {
                           </div>
                           <div className="flex items-center gap-1">
                             <Calendar className="h-4 w-4" />
-                            <span>{format(new Date(tyre.fittingDate), "dd MMM yyyy")}</span>
+                            <span>Fitted: {format(new Date(tyre.fittingDate), "dd MMM yyyy")}</span>
                           </div>
+                          {tyre.purchaseDate && (
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-4 w-4" />
+                              <span>Purchased: {format(new Date(tyre.purchaseDate), "dd MMM yyyy")}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {isOwner && (

@@ -207,7 +207,7 @@ export const insertMaintenanceSchema = createInsertSchema(maintenance).omit({
   createdAt: true,
 }).extend({
   maintenanceDate: z.coerce.date(),
-  price: z.coerce.number().min(0, "Price must be positive"),
+  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places"),
   notes: z.string().optional(),
 });
 

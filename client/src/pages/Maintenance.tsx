@@ -1,0 +1,652 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Search, Plus, Pencil, Trash2, Calendar, DollarSign, Wrench, User } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { Maintenance, Vehicle, Category } from "@shared/schema";
+import { format } from "date-fns";
+
+export default function MaintenancePage() {
+  const { toast } = useToast();
+  const { isOwner } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<Maintenance | null>(null);
+
+  // Form state
+  const [partName, setPartName] = useState("");
+  const [price, setPrice] = useState("");
+  const [mechanicName, setMechanicName] = useState("");
+  const [maintenanceDate, setMaintenanceDate] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedVehicle, setSelectedVehicle] = useState("");
+  const [notes, setNotes] = useState("");
+
+  // Fetch maintenance records
+  const { data: maintenanceRecords = [], isLoading: isLoadingRecords } = useQuery<Maintenance[]>({
+    queryKey: ["/api/maintenance"],
+  });
+
+  // Fetch vehicles
+  const { data: vehicles = [] } = useQuery<Vehicle[]>({
+    queryKey: ["/api/vehicles"],
+  });
+
+  // Fetch categories
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  // Create maintenance mutation
+  const createMaintenanceMutation = useMutation({
+    mutationFn: async (data: {
+      partName: string;
+      price: string;
+      mechanicName: string;
+      maintenanceDate: Date;
+      category: string;
+      vehicleId: string;
+      notes?: string;
+    }) => {
+      return apiRequest("POST", "/api/maintenance", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      resetForm();
+      toast({
+        title: "Maintenance Record Added",
+        description: "Maintenance record has been added successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add maintenance record",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update maintenance mutation
+  const updateMaintenanceMutation = useMutation({
+    mutationFn: async (data: {
+      id: string;
+      partName: string;
+      price: string;
+      mechanicName: string;
+      maintenanceDate: Date;
+      category: string;
+      vehicleId: string;
+      notes?: string;
+    }) => {
+      const { id, ...updateData } = data;
+      return apiRequest("PUT", `/api/maintenance/${id}`, updateData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      setEditDialogOpen(false);
+      setEditingRecord(null);
+      resetForm();
+      toast({
+        title: "Maintenance Record Updated",
+        description: "Maintenance record has been updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to update maintenance record",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete maintenance mutation
+  const deleteMaintenanceMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/maintenance/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      setDeleteDialogOpen(false);
+      setRecordToDelete(null);
+      toast({
+        title: "Maintenance Record Deleted",
+        description: "Maintenance record has been deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to delete maintenance record",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetForm = () => {
+    setPartName("");
+    setPrice("");
+    setMechanicName("");
+    setMaintenanceDate("");
+    setSelectedCategory("");
+    setSelectedVehicle("");
+    setNotes("");
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!partName || !price || !mechanicName || !maintenanceDate || !selectedCategory || !selectedVehicle) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createMaintenanceMutation.mutate({
+      partName,
+      price,
+      mechanicName,
+      maintenanceDate: new Date(maintenanceDate),
+      category: selectedCategory,
+      vehicleId: selectedVehicle,
+      notes: notes || undefined,
+    });
+  };
+
+  const handleEdit = (record: Maintenance) => {
+    setEditingRecord(record);
+    setPartName(record.partName);
+    setPrice(record.price);
+    setMechanicName(record.mechanicName);
+    setMaintenanceDate(format(new Date(record.maintenanceDate), "yyyy-MM-dd"));
+    setSelectedCategory(record.category);
+    setSelectedVehicle(record.vehicleId);
+    setNotes(record.notes || "");
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdate = () => {
+    if (!editingRecord) return;
+    
+    if (!partName || !price || !mechanicName || !maintenanceDate || !selectedCategory || !selectedVehicle) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    updateMaintenanceMutation.mutate({
+      id: editingRecord.id,
+      partName,
+      price,
+      mechanicName,
+      maintenanceDate: new Date(maintenanceDate),
+      category: selectedCategory,
+      vehicleId: selectedVehicle,
+      notes: notes || undefined,
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    setRecordToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (recordToDelete) {
+      deleteMaintenanceMutation.mutate(recordToDelete);
+    }
+  };
+
+  // Filter records based on search query
+  const filteredRecords = maintenanceRecords.filter((record) => {
+    const vehicle = vehicles.find((v) => v.id === record.vehicleId);
+    const searchLower = searchQuery.toLowerCase();
+    return (
+      record.partName.toLowerCase().includes(searchLower) ||
+      record.mechanicName.toLowerCase().includes(searchLower) ||
+      record.category.toLowerCase().includes(searchLower) ||
+      record.price.includes(searchQuery) ||
+      (vehicle?.vehicleId.toLowerCase().includes(searchLower))
+    );
+  });
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="heading-maintenance">Maintenance Records</h1>
+          <p className="text-muted-foreground">Track parts used, prices, and mechanic details for vehicle maintenance</p>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Input
+              placeholder="Search by part name, mechanic, category, price, or vehicle..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+              data-testid="input-search-maintenance"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Add Maintenance Form */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Plus className="h-5 w-5" />
+            Add Maintenance Record
+          </CardTitle>
+          <CardDescription>Record new maintenance work performed on vehicles</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="partName">Part Name *</Label>
+                <Input
+                  id="partName"
+                  value={partName}
+                  onChange={(e) => setPartName(e.target.value)}
+                  placeholder="Engine Oil, Brake Pads, etc."
+                  data-testid="input-part-name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="price">Price *</Label>
+                <Input
+                  id="price"
+                  type="text"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="1500.00"
+                  data-testid="input-price"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="mechanicName">Mechanic Name *</Label>
+                <Input
+                  id="mechanicName"
+                  value={mechanicName}
+                  onChange={(e) => setMechanicName(e.target.value)}
+                  placeholder="John Doe"
+                  data-testid="input-mechanic-name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="maintenanceDate">Maintenance Date *</Label>
+                <Input
+                  id="maintenanceDate"
+                  type="date"
+                  value={maintenanceDate}
+                  onChange={(e) => setMaintenanceDate(e.target.value)}
+                  data-testid="input-maintenance-date"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="category">Category *</Label>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger data-testid="select-category">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.name} value={cat.name}>
+                        {cat.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="vehicle">Vehicle *</Label>
+                <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
+                  <SelectTrigger data-testid="select-vehicle">
+                    <SelectValue placeholder="Select vehicle" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vehicles
+                      .filter((v) => !selectedCategory || v.category === selectedCategory)
+                      .map((vehicle) => (
+                        <SelectItem key={vehicle.id} value={vehicle.id}>
+                          {vehicle.vehicleId}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes (Optional)</Label>
+              <Textarea
+                id="notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Additional maintenance details..."
+                rows={3}
+                data-testid="input-notes"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={createMaintenanceMutation.isPending}
+              data-testid="button-add-maintenance"
+            >
+              {createMaintenanceMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                <>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Maintenance Record
+                </>
+              )}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Maintenance Records Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Maintenance History</CardTitle>
+          <CardDescription>
+            {filteredRecords.length} record{filteredRecords.length !== 1 ? "s" : ""} found
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingRecords ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : filteredRecords.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Wrench className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No maintenance records found</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-semibold">Date</th>
+                    <th className="text-left p-3 font-semibold">Vehicle</th>
+                    <th className="text-left p-3 font-semibold">Category</th>
+                    <th className="text-left p-3 font-semibold">Part Name</th>
+                    <th className="text-left p-3 font-semibold">Price</th>
+                    <th className="text-left p-3 font-semibold">Mechanic</th>
+                    <th className="text-left p-3 font-semibold">Notes</th>
+                    <th className="text-right p-3 font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRecords.map((record) => {
+                    const vehicle = vehicles.find((v) => v.id === record.vehicleId);
+                    const category = categories.find((c) => c.name === record.category);
+                    
+                    return (
+                      <tr key={record.id} className="border-b hover-elevate" data-testid={`row-maintenance-${record.id}`}>
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            <span data-testid={`text-date-${record.id}`}>
+                              {format(new Date(record.maintenanceDate), "MMM dd, yyyy")}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="p-3" data-testid={`text-vehicle-${record.id}`}>
+                          {vehicle?.vehicleId || "Unknown"}
+                        </td>
+                        <td className="p-3" data-testid={`text-category-${record.id}`}>
+                          {category?.displayName || record.category}
+                        </td>
+                        <td className="p-3 font-medium" data-testid={`text-part-${record.id}`}>
+                          {record.partName}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-center gap-1">
+                            <DollarSign className="h-3 w-3 text-muted-foreground" />
+                            <span data-testid={`text-price-${record.id}`}>{record.price}</span>
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-muted-foreground" />
+                            <span data-testid={`text-mechanic-${record.id}`}>{record.mechanicName}</span>
+                          </div>
+                        </td>
+                        <td className="p-3 text-muted-foreground text-sm max-w-[200px] truncate" data-testid={`text-notes-${record.id}`}>
+                          {record.notes || "-"}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleEdit(record)}
+                              data-testid={`button-edit-${record.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            {isOwner && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDelete(record.id)}
+                                data-testid={`button-delete-${record.id}`}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Edit Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Maintenance Record</DialogTitle>
+            <DialogDescription>Update maintenance record details</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-partName">Part Name *</Label>
+                <Input
+                  id="edit-partName"
+                  value={partName}
+                  onChange={(e) => setPartName(e.target.value)}
+                  data-testid="input-edit-part-name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-price">Price *</Label>
+                <Input
+                  id="edit-price"
+                  type="text"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  data-testid="input-edit-price"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-mechanicName">Mechanic Name *</Label>
+                <Input
+                  id="edit-mechanicName"
+                  value={mechanicName}
+                  onChange={(e) => setMechanicName(e.target.value)}
+                  data-testid="input-edit-mechanic-name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-maintenanceDate">Maintenance Date *</Label>
+                <Input
+                  id="edit-maintenanceDate"
+                  type="date"
+                  value={maintenanceDate}
+                  onChange={(e) => setMaintenanceDate(e.target.value)}
+                  data-testid="input-edit-maintenance-date"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-category">Category *</Label>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger data-testid="select-edit-category">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.name} value={cat.name}>
+                        {cat.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-vehicle">Vehicle *</Label>
+                <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
+                  <SelectTrigger data-testid="select-edit-vehicle">
+                    <SelectValue placeholder="Select vehicle" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vehicles
+                      .filter((v) => !selectedCategory || v.category === selectedCategory)
+                      .map((vehicle) => (
+                        <SelectItem key={vehicle.id} value={vehicle.id}>
+                          {vehicle.vehicleId}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-notes">Notes (Optional)</Label>
+              <Textarea
+                id="edit-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+                data-testid="input-edit-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditDialogOpen(false);
+                setEditingRecord(null);
+                resetForm();
+              }}
+              data-testid="button-cancel-edit"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpdate}
+              disabled={updateMaintenanceMutation.isPending}
+              data-testid="button-save-edit"
+            >
+              {updateMaintenanceMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Maintenance Record</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this maintenance record? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={deleteMaintenanceMutation.isPending}
+              data-testid="button-confirm-delete"
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {deleteMaintenanceMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

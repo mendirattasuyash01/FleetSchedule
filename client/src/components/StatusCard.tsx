@@ -7,11 +7,19 @@ interface StatusCardProps {
   icon: LucideIcon;
   iconColor: string;
   description?: string;
+  onClick?: () => void;
+  isActive?: boolean;
 }
 
-export default function StatusCard({ title, value, icon: Icon, iconColor, description }: StatusCardProps) {
+export default function StatusCard({ title, value, icon: Icon, iconColor, description, onClick, isActive }: StatusCardProps) {
+  const isClickable = !!onClick;
+  
   return (
-    <Card>
+    <Card 
+      className={`${isClickable ? 'cursor-pointer hover-elevate active-elevate-2' : ''} ${isActive ? 'border-primary border-2' : ''}`}
+      onClick={onClick}
+      data-testid={`card-${title.toLowerCase().replace(/\s+/g, '-')}`}
+    >
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <Icon className={`h-4 w-4 ${iconColor}`} />

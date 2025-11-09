@@ -102,9 +102,12 @@ const addVehicleFormSchema = insertVehicleSchema.extend({
 
 type AddVehicleFormValues = z.infer<typeof addVehicleFormSchema>;
 
+type StatusFilter = "all" | "ok" | "dueSoon" | "overdue";
+
 export default function Dashboard() {
   const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
+  const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
@@ -238,10 +241,17 @@ export default function Dashboard() {
     },
   });
 
+  const getVehicleStatus = (vehicle: Vehicle): "ok" | "dueSoon" | "overdue" => {
+    if (vehicle.services.some(s => s.status === "overdue")) return "overdue";
+    if (vehicle.services.some(s => s.status === "dueSoon")) return "dueSoon";
+    return "ok";
+  };
+
   const filteredVehicles = vehicles.filter((vehicle) => {
     const matchesCategory = selectedCategory === "all" || vehicle.category === selectedCategory;
     const matchesSearch = vehicle.id.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    const matchesStatus = selectedStatus === "all" || getVehicleStatus(vehicle) === selectedStatus;
+    return matchesCategory && matchesSearch && matchesStatus;
   });
 
   const totalVehicles = vehicles.length;
@@ -467,6 +477,8 @@ export default function Dashboard() {
             icon={Truck} 
             iconColor="text-primary"
             description="Active fleet"
+            onClick={() => setSelectedStatus("all")}
+            isActive={selectedStatus === "all"}
           />
           <StatusCard 
             title="OK Status" 
@@ -474,6 +486,8 @@ export default function Dashboard() {
             icon={CheckCircle} 
             iconColor="text-service-ok"
             description="All services current"
+            onClick={() => setSelectedStatus("ok")}
+            isActive={selectedStatus === "ok"}
           />
           <StatusCard 
             title="Due Soon" 
@@ -481,6 +495,8 @@ export default function Dashboard() {
             icon={AlertTriangle} 
             iconColor="text-service-dueSoon"
             description="Within 50 hours"
+            onClick={() => setSelectedStatus("dueSoon")}
+            isActive={selectedStatus === "dueSoon"}
           />
           <StatusCard 
             title="Overdue" 
@@ -488,6 +504,8 @@ export default function Dashboard() {
             icon={XCircle} 
             iconColor="text-service-overdue"
             description="Requires immediate attention"
+            onClick={() => setSelectedStatus("overdue")}
+            isActive={selectedStatus === "overdue"}
           />
         </div>
 

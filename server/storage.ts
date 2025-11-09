@@ -100,6 +100,20 @@ export interface IStorage {
   createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
   updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined>;
   deleteMaintenance(id: string): Promise<boolean>;
+  getMaintenanceCostSummary(): Promise<{
+    totalCost: number;
+    averageCostPerVehicle: number;
+    vehicleCount: number;
+    recordCount: number;
+    costsByVehicle: Array<{
+      vehicleId: string;
+      category: string;
+      totalCost: number;
+      recordCount: number;
+      lastMaintenanceDate: Date | null;
+      currentHours: number;
+    }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -428,6 +442,56 @@ export class DatabaseStorage implements IStorage {
   async deleteMaintenance(id: string): Promise<boolean> {
     const result = await db.delete(maintenance).where(eq(maintenance.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getMaintenanceCostSummary(): Promise<{
+    totalCost: number;
+    averageCostPerVehicle: number;
+    vehicleCount: number;
+    recordCount: number;
+    costsByVehicle: Array<{
+      vehicleId: string;
+      category: string;
+      totalCost: number;
+      recordCount: number;
+      lastMaintenanceDate: Date | null;
+      currentHours: number;
+    }>;
+  }> {
+    const costsByVehicle = await db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        category: vehicles.category,
+        totalCost: sql<number>`COALESCE(SUM(${maintenance.price}::numeric), 0)`,
+        recordCount: sql<number>`COUNT(${maintenance.id})`,
+        lastMaintenanceDate: sql<Date | null>`MAX(${maintenance.maintenanceDate})`,
+        currentHours: vehicles.currentHours,
+      })
+      .from(vehicles)
+      .leftJoin(maintenance, eq(vehicles.id, maintenance.vehicleId))
+      .groupBy(vehicles.id, vehicles.vehicleId, vehicles.category, vehicles.currentHours)
+      .orderBy(sql`SUM(${maintenance.price}::numeric) DESC NULLS LAST`);
+
+    const totalCost = costsByVehicle.reduce((sum, v) => sum + Number(v.totalCost), 0);
+    const vehiclesWithMaintenance = costsByVehicle.filter(v => Number(v.recordCount) > 0);
+    const totalRecords = costsByVehicle.reduce((sum, v) => sum + Number(v.recordCount), 0);
+
+    return {
+      totalCost: Number(totalCost.toFixed(2)),
+      averageCostPerVehicle: vehiclesWithMaintenance.length > 0 
+        ? Number((totalCost / vehiclesWithMaintenance.length).toFixed(2))
+        : 0,
+      vehicleCount: vehiclesWithMaintenance.length,
+      recordCount: totalRecords,
+      costsByVehicle: costsByVehicle.map(v => ({
+        vehicleId: v.vehicleId,
+        category: v.category,
+        totalCost: Number(Number(v.totalCost).toFixed(2)),
+        recordCount: Number(v.recordCount),
+        lastMaintenanceDate: v.lastMaintenanceDate,
+        currentHours: v.currentHours,
+      })),
+    };
   }
 }
 

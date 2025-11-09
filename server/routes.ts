@@ -1226,6 +1226,47 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
+  app.get("/api/maintenance/analytics/timeseries", isAuthenticated, async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const timeseries = await storage.getMaintenanceTimeSeries(days);
+      res.json(timeseries);
+    } catch (error) {
+      console.error("Error fetching maintenance time series:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance time series" });
+    }
+  });
+
+  app.get("/api/maintenance/analytics/categories", isAuthenticated, async (req, res) => {
+    try {
+      const categoryStats = await storage.getMaintenanceCategoryStats();
+      res.json(categoryStats);
+    } catch (error) {
+      console.error("Error fetching category statistics:", error);
+      res.status(500).json({ message: "Failed to fetch category statistics" });
+    }
+  });
+
+  app.get("/api/maintenance/analytics/mechanics", isAuthenticated, async (req, res) => {
+    try {
+      const mechanicStats = await storage.getMaintenanceMechanicStats();
+      res.json(mechanicStats);
+    } catch (error) {
+      console.error("Error fetching mechanic statistics:", error);
+      res.status(500).json({ message: "Failed to fetch mechanic statistics" });
+    }
+  });
+
+  app.get("/api/maintenance/analytics/insights", isAuthenticated, async (req, res) => {
+    try {
+      const insights = await storage.getMaintenanceInsights();
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching maintenance insights:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance insights" });
+    }
+  });
+
   app.get("/api/maintenance", isAuthenticated, async (req, res) => {
     try {
       const maintenanceRecords = await storage.getAllMaintenance();

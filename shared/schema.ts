@@ -19,6 +19,19 @@ export const serviceRecords = pgTable("service_records", {
   lastServiceDate: timestamp("last_service_date"),
 });
 
+export const serviceHistory = pgTable("service_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  serviceType: text("service_type").notNull(),
+  serviceHours: integer("service_hours").notNull(),
+  serviceDate: timestamp("service_date").notNull(),
+  interval: integer("interval").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  vehicleServiceIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_vehicle_service ON ${table} (vehicle_id, service_type, service_date DESC)`,
+  serviceDateIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_date ON ${table} (service_date DESC)`,
+}));
+
 export const cloudIntegrations = pgTable("cloud_integrations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   provider: text("provider").notNull().unique(),
@@ -74,6 +87,11 @@ export const insertCategoryServiceScheduleSchema = createInsertSchema(categorySe
   id: true,
 });
 
+export const insertServiceHistorySchema = createInsertSchema(serviceHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const updateServiceRecordSchema = z.object({
   lastServiceHours: z.number().min(0).optional(),
   lastServiceDate: z.date().optional(),
@@ -83,6 +101,8 @@ export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
 export type ServiceRecord = typeof serviceRecords.$inferSelect;
+export type InsertServiceHistory = z.infer<typeof insertServiceHistorySchema>;
+export type ServiceHistory = typeof serviceHistory.$inferSelect;
 export type InsertCloudIntegration = z.infer<typeof insertCloudIntegrationSchema>;
 export type UpdateCloudIntegration = z.infer<typeof updateCloudIntegrationSchema>;
 export type CloudIntegration = typeof cloudIntegrations.$inferSelect;

@@ -166,9 +166,19 @@ export default function MaintenancePage() {
       return;
     }
 
+    const parsedPrice = parseFloat(price);
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      toast({
+        title: "Validation Error",
+        description: "Please enter a valid positive number for price",
+        variant: "destructive",
+      });
+      return;
+    }
+
     createMaintenanceMutation.mutate({
       partName,
-      price,
+      price: parsedPrice.toFixed(2),
       mechanicName,
       maintenanceDate: new Date(maintenanceDate),
       category: selectedCategory,
@@ -201,10 +211,20 @@ export default function MaintenancePage() {
       return;
     }
 
+    const parsedPrice = parseFloat(price);
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      toast({
+        title: "Validation Error",
+        description: "Please enter a valid positive number for price",
+        variant: "destructive",
+      });
+      return;
+    }
+
     updateMaintenanceMutation.mutate({
       id: editingRecord.id,
       partName,
-      price,
+      price: parsedPrice.toFixed(2),
       mechanicName,
       maintenanceDate: new Date(maintenanceDate),
       category: selectedCategory,

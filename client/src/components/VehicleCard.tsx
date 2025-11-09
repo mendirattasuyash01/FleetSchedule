@@ -5,14 +5,17 @@ import ServiceStatusBadge, { ServiceStatus } from "./ServiceStatusBadge";
 import { Eye, Edit, Trash2 } from "lucide-react";
 
 export interface VehicleService {
+  id: string;
   type: string;
   interval: number;
   lastServiceHours: number;
+  lastServiceDate: string | null;
   status: ServiceStatus;
 }
 
 export interface Vehicle {
   id: string;
+  dbId: string;
   category: string;
   currentHours: number;
   services: VehicleService[];

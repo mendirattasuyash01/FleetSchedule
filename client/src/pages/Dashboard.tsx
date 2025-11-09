@@ -67,6 +67,7 @@ interface ApiVehicle {
     serviceType: string;
     interval: number;
     lastServiceHours: number;
+    lastServiceDate: string | null;
   }[];
 }
 
@@ -82,12 +83,15 @@ function calculateServiceStatus(currentHours: number, lastServiceHours: number, 
 function transformApiVehicle(apiVehicle: ApiVehicle): Vehicle {
   return {
     id: apiVehicle.vehicleId,
+    dbId: apiVehicle.id,
     category: apiVehicle.category,
     currentHours: apiVehicle.currentHours,
     services: apiVehicle.services.map(service => ({
+      id: service.id,
       type: service.serviceType,
       interval: service.interval,
       lastServiceHours: service.lastServiceHours,
+      lastServiceDate: service.lastServiceDate,
       status: calculateServiceStatus(
         apiVehicle.currentHours,
         service.lastServiceHours,

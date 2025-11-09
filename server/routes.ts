@@ -512,8 +512,6 @@ DRILL-001,drill,800`;
       await storage.updateCloudIntegration(provider, {
         status: "disconnected",
         autoSyncEnabled: false,
-        lastSyncedAt: null,
-        lastSyncStatus: null,
       });
       
       res.json({ message: "Disconnected successfully" });

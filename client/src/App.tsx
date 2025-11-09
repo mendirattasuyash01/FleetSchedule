@@ -11,6 +11,8 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Settings from "@/pages/Settings";
 import Landing from "@/pages/Landing";
+import Tyres from "@/pages/Tyres";
+import Batteries from "@/pages/Batteries";
 import { useAuth } from "@/hooks/useAuth";
 
 function Router() {
@@ -31,6 +33,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/tyres" component={Tyres} />
+      <Route path="/batteries" component={Batteries} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

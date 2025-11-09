@@ -656,6 +656,140 @@ DRILL-001,drill,800`;
   });
 
   // Tyre routes
+  // Template download - Must come before other routes
+  app.get("/api/tyres/template", async (req, res) => {
+    try {
+      const format = req.query.format || 'csv';
+      
+      if (format === 'excel') {
+        const templateData = [
+          ['newTyreNo', 'oldTyreNo', 'fittingDate', 'purchaseDate', 'category', 'vehicleId'],
+          ['TYR-2024-001', 'TYR-2023-045', '2024-11-01', '2024-10-25', 'loader', 'LOADER-001'],
+          ['TYR-2024-002', '', '2024-11-05', '', 'tipper', 'TIPPER-001']
+        ];
+        
+        const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Tyres');
+        
+        const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=tyre-template.xlsx');
+        res.send(excelBuffer);
+      } else {
+        const csv = `newTyreNo,oldTyreNo,fittingDate,purchaseDate,category,vehicleId
+TYR-2024-001,TYR-2023-045,2024-11-01,2024-10-25,loader,LOADER-001
+TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename=tyre-template.csv');
+        res.send(csv);
+      }
+    } catch (error) {
+      console.error("Error generating tyre template:", error);
+      res.status(500).json({ message: "Failed to generate template" });
+    }
+  });
+
+  // Import - Must come before other routes
+  app.post("/api/tyres/import", isAuthenticated, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      let data: any[] = [];
+      const fileExt = req.file.originalname.split('.').pop()?.toLowerCase();
+
+      if (fileExt === 'xlsx' || fileExt === 'xls') {
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const sheetName = workbook.SheetNames[0];
+        data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+      } else {
+        const csvText = req.file.buffer.toString('utf-8');
+        const lines = csvText.split('\n').filter(line => line.trim());
+        const headers = lines[0].split(',').map(h => h.trim());
+        
+        data = lines.slice(1).map(line => {
+          const values = line.split(',').map(v => v.trim());
+          const obj: any = {};
+          headers.forEach((header, index) => {
+            obj[header] = values[index] || '';
+          });
+          return obj;
+        });
+      }
+
+      const results = {
+        success: 0,
+        failed: 0,
+        errors: [] as string[]
+      };
+
+      for (const row of data) {
+        try {
+          if (!row.newTyreNo && !row.oldTyreNo) {
+            results.failed++;
+            results.errors.push(`Row skipped: At least one tyre number required`);
+            continue;
+          }
+
+          if (!row.fittingDate || !row.category || !row.vehicleId) {
+            results.failed++;
+            results.errors.push(`Row skipped: Missing required fields (fittingDate, category, or vehicleId)`);
+            continue;
+          }
+
+          const tyreData = {
+            newTyreNo: row.newTyreNo || undefined,
+            oldTyreNo: row.oldTyreNo || undefined,
+            fittingDate: new Date(row.fittingDate),
+            purchaseDate: row.purchaseDate ? new Date(row.purchaseDate) : undefined,
+            category: row.category,
+            vehicleId: row.vehicleId
+          };
+
+          await storage.createTyre(tyreData);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          if (error.code === '23505') {
+            results.errors.push(`Duplicate tyre number: ${row.newTyreNo || row.oldTyreNo}`);
+          } else {
+            results.errors.push(`Failed to import tyre: ${error.message}`);
+          }
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      console.error("Error importing tyres:", error);
+      res.status(500).json({ message: "Failed to import tyres" });
+    }
+  });
+
+  // Export - Must come before other routes
+  app.get("/api/tyres/export", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const tyres = await storage.getAllTyres();
+      
+      const header = 'newTyreNo,oldTyreNo,fittingDate,purchaseDate,category,vehicleId\n';
+      const rows = tyres.map(t => 
+        `${t.newTyreNo || ''},${t.oldTyreNo || ''},${t.fittingDate ? new Date(t.fittingDate).toISOString().split('T')[0] : ''},${t.purchaseDate ? new Date(t.purchaseDate).toISOString().split('T')[0] : ''},${t.category},${t.vehicleId}`
+      ).join('\n');
+      
+      const csv = header + rows;
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=tyres.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting tyres:", error);
+      res.status(500).json({ message: "Failed to export tyres" });
+    }
+  });
+
   app.get("/api/tyres", isAuthenticated, async (req, res) => {
     try {
       const tyres = await storage.getAllTyres();
@@ -727,6 +861,140 @@ DRILL-001,drill,800`;
   });
 
   // Battery routes
+  // Template download - Must come before other routes
+  app.get("/api/batteries/template", async (req, res) => {
+    try {
+      const format = req.query.format || 'csv';
+      
+      if (format === 'excel') {
+        const templateData = [
+          ['newBatteryNo', 'oldBatteryNo', 'fittingDate', 'purchaseDate', 'category', 'vehicleId'],
+          ['BAT-2024-001', 'BAT-2023-045', '2024-11-01', '2024-10-25', 'loader', 'LOADER-001'],
+          ['BAT-2024-002', '', '2024-11-05', '', 'tipper', 'TIPPER-001']
+        ];
+        
+        const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Batteries');
+        
+        const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=battery-template.xlsx');
+        res.send(excelBuffer);
+      } else {
+        const csv = `newBatteryNo,oldBatteryNo,fittingDate,purchaseDate,category,vehicleId
+BAT-2024-001,BAT-2023-045,2024-11-01,2024-10-25,loader,LOADER-001
+BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename=battery-template.csv');
+        res.send(csv);
+      }
+    } catch (error) {
+      console.error("Error generating battery template:", error);
+      res.status(500).json({ message: "Failed to generate template" });
+    }
+  });
+
+  // Import - Must come before other routes
+  app.post("/api/batteries/import", isAuthenticated, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      let data: any[] = [];
+      const fileExt = req.file.originalname.split('.').pop()?.toLowerCase();
+
+      if (fileExt === 'xlsx' || fileExt === 'xls') {
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const sheetName = workbook.SheetNames[0];
+        data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+      } else {
+        const csvText = req.file.buffer.toString('utf-8');
+        const lines = csvText.split('\n').filter(line => line.trim());
+        const headers = lines[0].split(',').map(h => h.trim());
+        
+        data = lines.slice(1).map(line => {
+          const values = line.split(',').map(v => v.trim());
+          const obj: any = {};
+          headers.forEach((header, index) => {
+            obj[header] = values[index] || '';
+          });
+          return obj;
+        });
+      }
+
+      const results = {
+        success: 0,
+        failed: 0,
+        errors: [] as string[]
+      };
+
+      for (const row of data) {
+        try {
+          if (!row.newBatteryNo && !row.oldBatteryNo) {
+            results.failed++;
+            results.errors.push(`Row skipped: At least one battery number required`);
+            continue;
+          }
+
+          if (!row.fittingDate || !row.category || !row.vehicleId) {
+            results.failed++;
+            results.errors.push(`Row skipped: Missing required fields (fittingDate, category, or vehicleId)`);
+            continue;
+          }
+
+          const batteryData = {
+            newBatteryNo: row.newBatteryNo || undefined,
+            oldBatteryNo: row.oldBatteryNo || undefined,
+            fittingDate: new Date(row.fittingDate),
+            purchaseDate: row.purchaseDate ? new Date(row.purchaseDate) : undefined,
+            category: row.category,
+            vehicleId: row.vehicleId
+          };
+
+          await storage.createBattery(batteryData);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          if (error.code === '23505') {
+            results.errors.push(`Duplicate battery number: ${row.newBatteryNo || row.oldBatteryNo}`);
+          } else {
+            results.errors.push(`Failed to import battery: ${error.message}`);
+          }
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      console.error("Error importing batteries:", error);
+      res.status(500).json({ message: "Failed to import batteries" });
+    }
+  });
+
+  // Export - Must come before other routes
+  app.get("/api/batteries/export", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const batteries = await storage.getAllBatteries();
+      
+      const header = 'newBatteryNo,oldBatteryNo,fittingDate,purchaseDate,category,vehicleId\n';
+      const rows = batteries.map(b => 
+        `${b.newBatteryNo || ''},${b.oldBatteryNo || ''},${b.fittingDate ? new Date(b.fittingDate).toISOString().split('T')[0] : ''},${b.purchaseDate ? new Date(b.purchaseDate).toISOString().split('T')[0] : ''},${b.category},${b.vehicleId}`
+      ).join('\n');
+      
+      const csv = header + rows;
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=batteries.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting batteries:", error);
+      res.status(500).json({ message: "Failed to export batteries" });
+    }
+  });
+
   app.get("/api/batteries", isAuthenticated, async (req, res) => {
     try {
       const batteries = await storage.getAllBatteries();

@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
+import type { Category } from "@shared/schema";
 
-export type VehicleCategory = "all" | "loader" | "tipper" | "drill" | "kobelco" | "jcb" | "hyva";
+export type VehicleCategory = string;
 
 interface CategoryFilterProps {
   selected: VehicleCategory;
@@ -8,20 +10,23 @@ interface CategoryFilterProps {
   counts?: Record<VehicleCategory, number>;
 }
 
-const categories: { value: VehicleCategory; label: string }[] = [
-  { value: "all", label: "All Vehicles" },
-  { value: "loader", label: "Loader" },
-  { value: "tipper", label: "Tipper" },
-  { value: "drill", label: "Drill" },
-  { value: "kobelco", label: "Kobelco" },
-  { value: "jcb", label: "JCB" },
-  { value: "hyva", label: "Hyva" },
-];
-
 export default function CategoryFilter({ selected, onSelect, counts }: CategoryFilterProps) {
+  const { data: categories = [], isLoading } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  if (isLoading) {
+    return <div className="text-sm text-muted-foreground">Loading categories...</div>;
+  }
+
+  const allCategories = [
+    { value: "all", label: "All Vehicles" },
+    ...categories.map(cat => ({ value: cat.name, label: cat.displayName }))
+  ];
+
   return (
     <div className="flex gap-2 flex-wrap">
-      {categories.map((category) => (
+      {allCategories.map((category) => (
         <Button
           key={category.value}
           variant={selected === category.value ? "default" : "outline"}

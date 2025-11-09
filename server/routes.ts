@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenancePartSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenanceWithPartsSchema, insertMaintenancePartSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
@@ -1276,14 +1276,21 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.post("/api/maintenance", isAuthenticated, async (req, res) => {
     try {
-      const parsed = insertMaintenanceSchema.safeParse(req.body);
+      const parsed = insertMaintenanceWithPartsSchema.safeParse(req.body);
       
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
       }
       
-      const record = await storage.createMaintenance(parsed.data);
-      res.status(201).json(record);
+      const { additionalParts = [], ...mainData } = parsed.data;
+      
+      if (additionalParts.length > 0) {
+        const result = await storage.createMaintenanceWithParts(mainData, additionalParts);
+        res.status(201).json(result);
+      } else {
+        const record = await storage.createMaintenance(mainData);
+        res.status(201).json({ maintenance: record, parts: [] });
+      }
     } catch (error: any) {
       console.error("Error creating maintenance record:", error);
       res.status(500).json({ message: "Failed to create maintenance record" });

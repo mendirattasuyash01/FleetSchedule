@@ -66,20 +66,20 @@ export interface IStorage {
   getAllVehicles(scope: SiteScope): Promise<Vehicle[]>;
   getVehicle(id: string, context: SiteAccessContext): Promise<Vehicle | undefined>;
   getVehicleByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Vehicle | undefined>;
-  createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
-  createManyVehicles(vehicles: InsertVehicle[]): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }>;
+  createVehicle(vehicle: InsertVehicle, context: SiteAccessContext): Promise<Vehicle>;
+  createManyVehicles(vehicles: InsertVehicle[], context: SiteAccessContext): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }>;
   updateVehicleHours(id: string, currentHours: number, context: SiteAccessContext): Promise<Vehicle | undefined>;
   deleteVehicle(id: string, context: SiteAccessContext): Promise<boolean>;
   
   // Service record operations
   getAllServiceRecords(scope: SiteScope): Promise<ServiceRecord[]>;
   getServiceRecordsByVehicle(vehicleId: string, context: SiteAccessContext): Promise<ServiceRecord[]>;
-  createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord>;
+  createServiceRecord(record: InsertServiceRecord, context: SiteAccessContext): Promise<ServiceRecord>;
   updateServiceRecord(id: string, data: UpdateServiceRecord, context: SiteAccessContext): Promise<ServiceRecord | undefined>;
   
   // Service history operations
-  getServiceHistory(vehicleId: string, context: SiteAccessContext): Promise<ServiceHistory[]>;
-  createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory>;
+  getServiceHistory(vehicleId: string, scope: SiteScope): Promise<ServiceHistory[]>;
+  createServiceHistory(history: InsertServiceHistory, context: SiteAccessContext): Promise<ServiceHistory>;
   
   // Cloud integration operations
   getAllCloudIntegrations(): Promise<CloudIntegration[]>;
@@ -109,26 +109,26 @@ export interface IStorage {
   // Tyre operations
   getAllTyres(scope: SiteScope): Promise<Tyre[]>;
   getTyre(id: string, context: SiteAccessContext): Promise<Tyre | undefined>;
-  createTyre(tyre: InsertTyre): Promise<Tyre>;
+  createTyre(tyre: InsertTyre, context: SiteAccessContext): Promise<Tyre>;
   deleteTyre(id: string, context: SiteAccessContext): Promise<boolean>;
   getTyreStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
   
   // Battery operations
   getAllBatteries(scope: SiteScope): Promise<Battery[]>;
   getBattery(id: string, context: SiteAccessContext): Promise<Battery | undefined>;
-  createBattery(battery: InsertBattery): Promise<Battery>;
+  createBattery(battery: InsertBattery, context: SiteAccessContext): Promise<Battery>;
   deleteBattery(id: string, context: SiteAccessContext): Promise<boolean>;
   getBatteryStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
   
   // Maintenance operations
   getAllMaintenance(scope: SiteScope): Promise<Maintenance[]>;
-  getMaintenance(id: string, context: SiteAccessContext): Promise<Maintenance | undefined>;
-  getMaintenanceByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Maintenance[]>;
-  createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
-  createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }>;
+  getMaintenance(id: string, scope: SiteScope): Promise<Maintenance | undefined>;
+  getMaintenanceByVehicleId(vehicleId: string, scope: SiteScope): Promise<Maintenance[]>;
+  createMaintenance(record: InsertMaintenance, context: SiteAccessContext): Promise<Maintenance>;
+  createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>, context: SiteAccessContext): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }>;
   updateMaintenance(id: string, record: Partial<InsertMaintenance>, context: SiteAccessContext): Promise<Maintenance | undefined>;
   deleteMaintenance(id: string, context: SiteAccessContext): Promise<boolean>;
-  getMaintenanceCostSummary(scope: SiteScope, vehicleId?: string): Promise<{
+  getMaintenanceCostSummary(vehicleId: string | undefined, scope: SiteScope): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -142,7 +142,7 @@ export interface IStorage {
       currentHours: number;
     }>;
   }>;
-  getVehicleMaintenanceBreakdown(vehicleId: string, context: SiteAccessContext): Promise<Array<{
+  getVehicleMaintenanceBreakdown(vehicleId: string, scope: SiteScope): Promise<Array<{
     id: string;
     partName: string;
     price: number;
@@ -152,12 +152,12 @@ export interface IStorage {
   }>>;
   
   // Maintenance parts operations
-  getMaintenanceParts(maintenanceId: string, context: SiteAccessContext): Promise<MaintenancePart[]>;
-  createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart>;
+  getMaintenanceParts(maintenanceId: string, scope: SiteScope): Promise<MaintenancePart[]>;
+  createMaintenancePart(part: InsertMaintenancePart, context: SiteAccessContext): Promise<MaintenancePart>;
   deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean>;
   
   // Maintenance analytics operations
-  getMaintenanceTimeSeries(scope: SiteScope, days: number): Promise<Array<{
+  getMaintenanceTimeSeries(days: number, scope: SiteScope): Promise<Array<{
     date: string;
     cost: number;
   }>>;

@@ -8,10 +8,14 @@ import {
   type UpdateCloudIntegration,
   type Category,
   type InsertCategory,
+  type CategoryServiceSchedule,
+  type InsertCategoryServiceSchedule,
+  type UpdateServiceRecord,
   vehicles,
   serviceRecords,
   cloudIntegrations,
-  categories
+  categories,
+  categoryServiceSchedules
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray } from "drizzle-orm";
@@ -30,7 +34,7 @@ export interface IStorage {
   getAllServiceRecords(): Promise<ServiceRecord[]>;
   getServiceRecordsByVehicle(vehicleId: string): Promise<ServiceRecord[]>;
   createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord>;
-  updateServiceRecord(id: string, lastServiceHours: number): Promise<ServiceRecord | undefined>;
+  updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined>;
   
   // Cloud integration operations
   getAllCloudIntegrations(): Promise<CloudIntegration[]>;
@@ -44,6 +48,11 @@ export interface IStorage {
   getCategory(name: string): Promise<Category | undefined>;
   createCategory(category: InsertCategory): Promise<Category>;
   deleteCategory(id: string): Promise<boolean>;
+  
+  // Category service schedule operations
+  getCategoryServiceSchedules(categoryName: string): Promise<CategoryServiceSchedule[]>;
+  createCategoryServiceSchedule(schedule: InsertCategoryServiceSchedule): Promise<CategoryServiceSchedule>;
+  deleteCategoryServiceSchedules(categoryName: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -125,10 +134,10 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateServiceRecord(id: string, lastServiceHours: number): Promise<ServiceRecord | undefined> {
+  async updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined> {
     const result = await db
       .update(serviceRecords)
-      .set({ lastServiceHours })
+      .set(data)
       .where(eq(serviceRecords.id, id))
       .returning();
     return result[0];
@@ -178,6 +187,20 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCategory(id: string): Promise<boolean> {
     const result = await db.delete(categories).where(eq(categories.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getCategoryServiceSchedules(categoryName: string): Promise<CategoryServiceSchedule[]> {
+    return await db.select().from(categoryServiceSchedules).where(eq(categoryServiceSchedules.categoryName, categoryName));
+  }
+
+  async createCategoryServiceSchedule(schedule: InsertCategoryServiceSchedule): Promise<CategoryServiceSchedule> {
+    const result = await db.insert(categoryServiceSchedules).values(schedule).returning();
+    return result[0];
+  }
+
+  async deleteCategoryServiceSchedules(categoryName: string): Promise<boolean> {
+    const result = await db.delete(categoryServiceSchedules).where(eq(categoryServiceSchedules.categoryName, categoryName)).returning();
     return result.length > 0;
   }
 }

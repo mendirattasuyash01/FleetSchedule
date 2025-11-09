@@ -32,6 +32,9 @@ export default function MaintenancePage() {
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<Maintenance | null>(null);
+  const [vehicleFilter, setVehicleFilter] = useState<string>("");
+  const [breakdownDialogOpen, setBreakdownDialogOpen] = useState(false);
+  const [selectedVehicleForBreakdown, setSelectedVehicleForBreakdown] = useState<string | null>(null);
 
   // Form state
   const [partName, setPartName] = useState("");
@@ -62,7 +65,14 @@ export default function MaintenancePage() {
       currentHours: number;
     }>;
   }>({
-    queryKey: ["/api/maintenance/stats"],
+    queryKey: vehicleFilter ? ["/api/maintenance/stats", { vehicleId: vehicleFilter }] : ["/api/maintenance/stats"],
+    queryFn: vehicleFilter 
+      ? async () => {
+          const res = await fetch(`/api/maintenance/stats?vehicleId=${vehicleFilter}`);
+          if (!res.ok) throw new Error('Failed to fetch stats');
+          return res.json();
+        }
+      : undefined,
   });
 
   // Fetch vehicles
@@ -73,6 +83,26 @@ export default function MaintenancePage() {
   // Fetch categories
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+  });
+
+  // Fetch vehicle maintenance breakdown
+  const { data: maintenanceBreakdown = [], isLoading: isLoadingBreakdown } = useQuery<Array<{
+    id: string;
+    partName: string;
+    price: number;
+    mechanicName: string;
+    maintenanceDate: Date;
+    notes: string | null;
+  }>>({
+    queryKey: selectedVehicleForBreakdown ? ["/api/maintenance/breakdown", selectedVehicleForBreakdown] : [],
+    queryFn: selectedVehicleForBreakdown 
+      ? async () => {
+          const res = await fetch(`/api/maintenance/breakdown/${selectedVehicleForBreakdown}`);
+          if (!res.ok) throw new Error('Failed to fetch breakdown');
+          return res.json();
+        }
+      : undefined,
+    enabled: !!selectedVehicleForBreakdown,
   });
 
   // Create maintenance mutation
@@ -289,7 +319,32 @@ export default function MaintenancePage() {
 
       {/* Cost Dashboard */}
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Maintenance Cost Overview</h2>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <h2 className="text-xl font-semibold">Maintenance Cost Overview</h2>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="vehicle-filter" className="text-sm">Filter by Vehicle:</Label>
+            <Select 
+              value={vehicleFilter} 
+              onValueChange={setVehicleFilter}
+            >
+              <SelectTrigger id="vehicle-filter" className="w-[200px]" data-testid="select-vehicle-filter">
+                <SelectValue placeholder="All Vehicles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="" data-testid="option-all-vehicles">All Vehicles</SelectItem>
+                {vehicles.map((vehicle) => (
+                  <SelectItem 
+                    key={vehicle.id} 
+                    value={vehicle.id}
+                    data-testid={`option-vehicle-${vehicle.vehicleId}`}
+                  >
+                    {vehicle.vehicleId} ({vehicle.category})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
         
         {isLoadingStats ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -383,8 +438,20 @@ export default function MaintenancePage() {
                     <tbody>
                       {costStats.costsByVehicle
                         .filter(v => v.recordCount > 0)
-                        .map((vehicle) => (
-                        <tr key={vehicle.vehicleId} className="border-b hover-elevate" data-testid={`vehicle-cost-${vehicle.vehicleId}`}>
+                        .map((vehicle) => {
+                          const vehicleRecord = vehicles.find(v => v.vehicleId === vehicle.vehicleId);
+                          return (
+                        <tr 
+                          key={vehicle.vehicleId} 
+                          className="border-b hover-elevate cursor-pointer" 
+                          data-testid={`vehicle-cost-${vehicle.vehicleId}`}
+                          onClick={() => {
+                            if (vehicleRecord) {
+                              setSelectedVehicleForBreakdown(vehicleRecord.id);
+                              setBreakdownDialogOpen(true);
+                            }
+                          }}
+                        >
                           <td className="p-3 font-medium">{vehicle.vehicleId}</td>
                           <td className="p-3">
                             <span className="px-2 py-1 bg-primary/10 text-primary rounded text-xs">
@@ -402,7 +469,8 @@ export default function MaintenancePage() {
                               : 'Never'}
                           </td>
                         </tr>
-                      ))}
+                          );
+                        })}
                       {costStats.costsByVehicle.filter(v => v.recordCount > 0).length === 0 && (
                         <tr>
                           <td colSpan={6} className="p-8 text-center text-muted-foreground">
@@ -820,6 +888,81 @@ export default function MaintenancePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Part-wise Breakdown Dialog */}
+      <Dialog open={breakdownDialogOpen} onOpenChange={setBreakdownDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Part-wise Cost Breakdown</DialogTitle>
+            <DialogDescription>
+              Detailed breakdown of all parts and costs for {selectedVehicleForBreakdown && vehicles.find(v => v.id === selectedVehicleForBreakdown)?.vehicleId}
+            </DialogDescription>
+          </DialogHeader>
+
+          {isLoadingBreakdown ? (
+            <div className="flex items-center justify-center p-8">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : maintenanceBreakdown.length > 0 ? (
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Part Name</th>
+                      <th className="text-right p-3 text-sm font-medium text-muted-foreground">Price</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Mechanic</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Date</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {maintenanceBreakdown.map((part) => (
+                      <tr key={part.id} className="border-b hover-elevate" data-testid={`breakdown-part-${part.id}`}>
+                        <td className="p-3 font-medium">{part.partName}</td>
+                        <td className="p-3 text-right font-semibold">
+                          ₹{part.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3">{part.mechanicName}</td>
+                        <td className="p-3 text-muted-foreground">
+                          {format(new Date(part.maintenanceDate), 'MMM dd, yyyy')}
+                        </td>
+                        <td className="p-3 text-muted-foreground text-sm">{part.notes || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 font-semibold">
+                      <td className="p-3">Total</td>
+                      <td className="p-3 text-right">
+                        ₹{maintenanceBreakdown.reduce((sum, part) => sum + part.price, 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td colSpan={3}></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="p-8 text-center text-muted-foreground">
+              No maintenance records found for this vehicle.
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setBreakdownDialogOpen(false);
+                setSelectedVehicleForBreakdown(null);
+              }}
+              data-testid="button-close-breakdown"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -15,6 +15,8 @@ import Tyres from "@/pages/Tyres";
 import Batteries from "@/pages/Batteries";
 import Maintenance from "@/pages/Maintenance";
 import { useAuth } from "@/hooks/useAuth";
+import { SiteProvider } from "@/contexts/SiteContext";
+import { SiteSelector } from "@/components/SiteSelector";
 
 function Router() {
   return (
@@ -38,7 +40,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthenticatedLayout style={style} />
+        <SiteProvider>
+          <AuthenticatedLayout style={style} />
+        </SiteProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
@@ -61,17 +65,20 @@ function AuthenticatedLayout({ style }: { style: any }) {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex items-center justify-between border-b p-4">
+          <header className="flex items-center justify-between border-b p-4 gap-4">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleLogout}
-              data-testid="button-logout"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Log Out
-            </Button>
+            <div className="flex items-center gap-4">
+              <SiteSelector />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                data-testid="button-logout"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Log Out
+              </Button>
+            </div>
           </header>
           <main className="flex-1 overflow-auto">
             <Router />

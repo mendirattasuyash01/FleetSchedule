@@ -33,6 +33,7 @@ export default function Batteries() {
   const [newBatteryNo, setNewBatteryNo] = useState("");
   const [oldBatteryNo, setOldBatteryNo] = useState("");
   const [fittingDate, setFittingDate] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState("");
 
@@ -57,6 +58,7 @@ export default function Batteries() {
       newBatteryNo: string;
       oldBatteryNo: string;
       fittingDate: Date;
+      purchaseDate?: Date;
       category: string;
       vehicleId: string;
     }) => {
@@ -64,9 +66,11 @@ export default function Batteries() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
       setNewBatteryNo("");
       setOldBatteryNo("");
       setFittingDate("");
+      setPurchaseDate("");
       setSelectedCategory("");
       setSelectedVehicle("");
       toast({
@@ -131,6 +135,7 @@ export default function Batteries() {
       newBatteryNo: newBatteryNo || undefined,
       oldBatteryNo: oldBatteryNo || undefined,
       fittingDate: new Date(fittingDate),
+      purchaseDate: purchaseDate ? new Date(purchaseDate) : undefined,
       category: selectedCategory,
       vehicleId: selectedVehicle,
     });
@@ -227,6 +232,17 @@ export default function Batteries() {
                     value={fittingDate}
                     onChange={(e) => setFittingDate(e.target.value)}
                     data-testid="input-fitting-date"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="purchaseDate">Purchase Date</Label>
+                  <Input
+                    id="purchaseDate"
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    data-testid="input-purchase-date"
                   />
                 </div>
 
@@ -352,8 +368,14 @@ export default function Batteries() {
                           </div>
                           <div className="flex items-center gap-1">
                             <Calendar className="h-4 w-4" />
-                            <span>{format(new Date(battery.fittingDate), "dd MMM yyyy")}</span>
+                            <span>Fitted: {format(new Date(battery.fittingDate), "dd MMM yyyy")}</span>
                           </div>
+                          {battery.purchaseDate && (
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-4 w-4" />
+                              <span>Purchased: {format(new Date(battery.purchaseDate), "dd MMM yyyy")}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {isOwner && (

@@ -7,15 +7,22 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload } from "lucide-react";
-import type { CloudIntegration } from "@shared/schema";
+import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload, Plus, Trash2, Tag } from "lucide-react";
+import type { CloudIntegration, Category } from "@shared/schema";
 
 export default function Settings() {
   const { toast } = useToast();
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryDisplayName, setNewCategoryDisplayName] = useState("");
 
   const { data: integrations = [], isLoading } = useQuery<CloudIntegration[]>({
     queryKey: ["/api/settings/integrations"],
+  });
+
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
   });
 
   const toggleAutoSyncMutation = useMutation({
@@ -97,6 +104,65 @@ export default function Settings() {
       });
     },
   });
+
+  const addCategoryMutation = useMutation({
+    mutationFn: async (data: { name: string; displayName: string }) => {
+      return apiRequest("POST", "/api/categories", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      setNewCategoryName("");
+      setNewCategoryDisplayName("");
+      toast({
+        title: "Category Added",
+        description: "New vehicle category created successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to Add Category",
+        description: error?.message || "Could not create category",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/categories/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      toast({
+        title: "Category Deleted",
+        description: "Vehicle category removed successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to Delete",
+        description: "Could not delete category",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddCategory = () => {
+    if (!newCategoryName.trim() || !newCategoryDisplayName.trim()) {
+      toast({
+        title: "Missing Information",
+        description: "Please provide both category name and display name",
+        variant: "destructive",
+      });
+      return;
+    }
+    addCategoryMutation.mutate({
+      name: newCategoryName.toLowerCase().replace(/\s+/g, "-"),
+      displayName: newCategoryDisplayName,
+    });
+  };
 
   const getIntegration = (provider: string) => {
     return integrations.find(i => i.provider === provider);
@@ -266,6 +332,94 @@ export default function Settings() {
                 Import Data
               </a>
             </Button>
+          </div>
+        </section>
+
+        <Separator />
+
+        <section>
+          <h2 className="text-2xl font-semibold mb-4">Vehicle Categories</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            Manage the categories available for your fleet vehicles
+          </p>
+
+          <Card className="mb-4">
+            <CardHeader>
+              <CardTitle className="text-lg">Add New Category</CardTitle>
+              <CardDescription>Create a custom category for your vehicles</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col md:flex-row gap-3">
+                <div className="flex-1">
+                  <Label htmlFor="category-name" className="text-sm mb-2 block">
+                    Category Name (lowercase, no spaces)
+                  </Label>
+                  <Input
+                    id="category-name"
+                    placeholder="e.g., excavator"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    data-testid="input-category-name"
+                  />
+                </div>
+                <div className="flex-1">
+                  <Label htmlFor="category-display" className="text-sm mb-2 block">
+                    Display Name
+                  </Label>
+                  <Input
+                    id="category-display"
+                    placeholder="e.g., Excavator"
+                    value={newCategoryDisplayName}
+                    onChange={(e) => setNewCategoryDisplayName(e.target.value)}
+                    data-testid="input-category-display"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Button
+                    onClick={handleAddCategory}
+                    disabled={addCategoryMutation.isPending}
+                    data-testid="button-add-category"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    {addCategoryMutation.isPending ? "Adding..." : "Add"}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium mb-3">Current Categories</h3>
+            {categoriesLoading ? (
+              <div className="text-sm text-muted-foreground">Loading categories...</div>
+            ) : categories.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No categories yet</div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {categories.map((category) => (
+                  <Card key={category.id} className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-2">
+                      <Tag className="h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <div className="font-medium" data-testid={`text-category-${category.name}`}>
+                          {category.displayName}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{category.name}</div>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => deleteCategoryMutation.mutate(category.id)}
+                      disabled={deleteCategoryMutation.isPending}
+                      data-testid={`button-delete-category-${category.name}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </div>

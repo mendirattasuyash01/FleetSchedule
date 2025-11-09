@@ -443,6 +443,77 @@ DRILL-001,drill,800`;
     }
   });
 
+  // Categories - Get all categories
+  app.get("/api/categories", async (req, res) => {
+    try {
+      let allCategories = await storage.getAllCategories();
+      
+      // Initialize default categories if none exist
+      if (allCategories.length === 0) {
+        const defaultCategories = [
+          { name: "loader", displayName: "Loader" },
+          { name: "tipper", displayName: "Tipper" },
+          { name: "drill", displayName: "Drill" },
+          { name: "kobelco", displayName: "Kobelco" },
+          { name: "jcb", displayName: "JCB" },
+          { name: "hyva", displayName: "Hyva" },
+        ];
+        
+        for (const category of defaultCategories) {
+          await storage.createCategory(category);
+        }
+        
+        allCategories = await storage.getAllCategories();
+      }
+      
+      res.json(allCategories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      res.status(500).json({ message: "Failed to fetch categories" });
+    }
+  });
+
+  // Create new category
+  app.post("/api/categories", async (req, res) => {
+    try {
+      const { name, displayName } = req.body;
+      
+      if (!name || !displayName) {
+        return res.status(400).json({ message: "Name and display name are required" });
+      }
+      
+      // Check if category already exists
+      const existing = await storage.getCategory(name);
+      if (existing) {
+        return res.status(400).json({ message: "Category already exists" });
+      }
+      
+      const category = await storage.createCategory({ name, displayName });
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating category:", error);
+      res.status(500).json({ message: "Failed to create category" });
+    }
+  });
+
+  // Delete category
+  app.delete("/api/categories/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const deleted = await storage.deleteCategory(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+      
+      res.json({ message: "Category deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting category:", error);
+      res.status(500).json({ message: "Failed to delete category" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

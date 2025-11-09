@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Truck, CheckCircle, AlertTriangle, XCircle, Search } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
 import CategoryFilter, { VehicleCategory } from "@/components/CategoryFilter";
 import VehicleCard, { Vehicle, VehicleService } from "@/components/VehicleCard";
@@ -7,71 +9,88 @@ import UpdateHoursDialog from "@/components/UpdateHoursDialog";
 import VehicleDetailDialog from "@/components/VehicleDetailDialog";
 import { Input } from "@/components/ui/input";
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
+import { useToast } from "@/hooks/use-toast";
 
-// todo: remove mock functionality
-function generateMockVehicles(): Vehicle[] {
-  const categories = ["loader", "tipper", "drill", "kobelco", "jcb", "hyva"];
-  const vehicles: Vehicle[] = [];
+interface ApiVehicle {
+  id: string;
+  vehicleId: string;
+  category: string;
+  currentHours: number;
+  services: {
+    id: string;
+    vehicleId: string;
+    serviceType: string;
+    interval: number;
+    lastServiceHours: number;
+  }[];
+}
+
+function calculateServiceStatus(currentHours: number, lastServiceHours: number, interval: number): ServiceStatus {
+  const nextDueHours = lastServiceHours + interval;
+  const hoursUntilDue = nextDueHours - currentHours;
   
-  const vehiclesPerCategory = {
-    loader: 85,
-    tipper: 120,
-    drill: 45,
-    kobelco: 95,
-    jcb: 80,
-    hyva: 75,
+  if (hoursUntilDue < 0) return "overdue";
+  if (hoursUntilDue <= 50) return "dueSoon";
+  return "ok";
+}
+
+function transformApiVehicle(apiVehicle: ApiVehicle): Vehicle {
+  return {
+    id: apiVehicle.vehicleId,
+    category: apiVehicle.category,
+    currentHours: apiVehicle.currentHours,
+    services: apiVehicle.services.map(service => ({
+      type: service.serviceType,
+      interval: service.interval,
+      lastServiceHours: service.lastServiceHours,
+      status: calculateServiceStatus(
+        apiVehicle.currentHours,
+        service.lastServiceHours,
+        service.interval
+      ),
+    })),
   };
-
-  let vehicleCounter = 1;
-  
-  categories.forEach((category) => {
-    const count = vehiclesPerCategory[category as keyof typeof vehiclesPerCategory];
-    for (let i = 0; i < count; i++) {
-      const currentHours = Math.floor(Math.random() * 8000) + 100;
-      
-      const serviceIntervals = [500, 2500, 3500, 4500, 6500, 7000, 2000, 5000];
-      const services: VehicleService[] = serviceIntervals
-        .filter(() => Math.random() > 0.3)
-        .map((interval) => {
-          const cycles = Math.floor(currentHours / interval);
-          const lastServiceHours = cycles > 0 ? cycles * interval : 0;
-          const nextDueHours = lastServiceHours + interval;
-          const hoursUntilDue = nextDueHours - currentHours;
-          
-          let status: ServiceStatus = "ok";
-          if (hoursUntilDue < 0) {
-            status = "overdue";
-          } else if (hoursUntilDue <= 50) {
-            status = "dueSoon";
-          }
-          
-          return {
-            type: `${interval} Hours`,
-            interval,
-            lastServiceHours,
-            status,
-          };
-        });
-
-      vehicles.push({
-        id: `${category.charAt(0).toUpperCase()}-${String(vehicleCounter++).padStart(3, "0")}`,
-        category,
-        currentHours,
-        services,
-      });
-    }
-  });
-  
-  return vehicles;
 }
 
 export default function Dashboard() {
-  const [vehicles] = useState<Vehicle[]>(generateMockVehicles());
+  const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+
+  const { data: apiVehicles = [], isLoading, isError } = useQuery<ApiVehicle[]>({
+    queryKey: ["/api/vehicles"],
+  });
+
+  const vehicles = useMemo(() => 
+    apiVehicles.map(transformApiVehicle),
+    [apiVehicles]
+  );
+
+  const updateHoursMutation = useMutation({
+    mutationFn: async ({ id, currentHours }: { id: string; currentHours: number }) => {
+      const apiVehicle = apiVehicles.find(v => v.vehicleId === id);
+      if (!apiVehicle) throw new Error("Vehicle not found");
+      
+      return apiRequest("PUT", `/api/vehicles/${apiVehicle.id}/hours`, { currentHours });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      toast({
+        title: "Success",
+        description: "Vehicle hours updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update vehicle hours",
+        variant: "destructive",
+      });
+    },
+  });
 
   const filteredVehicles = vehicles.filter((vehicle) => {
     const matchesCategory = selectedCategory === "all" || vehicle.category === selectedCategory;
@@ -112,8 +131,33 @@ export default function Dashboard() {
   };
 
   const handleHoursUpdate = (vehicleId: string, newHours: number) => {
-    console.log(`Update ${vehicleId} to ${newHours} hours`);
+    updateHoursMutation.mutate({ id: vehicleId, currentHours: newHours });
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-lg font-medium">Loading vehicles...</div>
+          <div className="text-sm text-muted-foreground mt-2">Please wait</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <XCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+          <div className="text-lg font-medium">Failed to load vehicles</div>
+          <div className="text-sm text-muted-foreground mt-2">
+            Please check your connection and try again
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

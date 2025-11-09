@@ -9,7 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import ServiceStatusBadge, { ServiceStatus } from "./ServiceStatusBadge";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useState, Fragment } from "react";
 
 export interface ServiceDetail {
   type: string;
@@ -57,9 +57,8 @@ export default function ServiceDetailTable({ services, currentHours }: ServiceDe
             const isExpanded = expandedRows.has(service.type);
             
             return (
-              <>
+              <Fragment key={service.type}>
                 <TableRow 
-                  key={service.type}
                   className="cursor-pointer hover-elevate"
                   onClick={() => toggleRow(service.type)}
                   data-testid={`row-service-${service.type.replace(/\s+/g, '-')}`}
@@ -117,7 +116,7 @@ export default function ServiceDetailTable({ services, currentHours }: ServiceDe
                     </TableCell>
                   </TableRow>
                 )}
-              </>
+              </Fragment>
             );
           })}
         </TableBody>

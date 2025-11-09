@@ -58,6 +58,46 @@ export default function Settings() {
     },
   });
 
+  const connectMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      return apiRequest("POST", `/api/settings/integrations/${provider}/connect`);
+    },
+    onSuccess: (_, provider) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/integrations"] });
+      toast({
+        title: "Connection Initiated",
+        description: `Please complete the OAuth flow to connect ${provider}`,
+      });
+    },
+    onError: (_, provider) => {
+      toast({
+        title: "Connection Failed",
+        description: `Failed to initiate connection with ${provider}`,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      return apiRequest("POST", `/api/settings/integrations/${provider}/disconnect`);
+    },
+    onSuccess: (_, provider) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/integrations"] });
+      toast({
+        title: "Disconnected",
+        description: `Successfully disconnected from ${provider}`,
+      });
+    },
+    onError: (_, provider) => {
+      toast({
+        title: "Disconnect Failed",
+        description: `Failed to disconnect from ${provider}`,
+        variant: "destructive",
+      });
+    },
+  });
+
   const getIntegration = (provider: string) => {
     return integrations.find(i => i.provider === provider);
   };
@@ -71,6 +111,8 @@ export default function Settings() {
     const integration = getIntegration(provider);
     const isConnected = integration?.status === "connected";
     const isSyncing = syncMutation.isPending && syncMutation.variables === provider;
+    const isConnecting = connectMutation.isPending && connectMutation.variables === provider;
+    const isDisconnecting = disconnectMutation.isPending && disconnectMutation.variables === provider;
 
     return (
       <Card>
@@ -123,7 +165,7 @@ export default function Settings() {
                   variant="default"
                   size="default"
                   onClick={() => syncMutation.mutate(provider)}
-                  disabled={isSyncing}
+                  disabled={isSyncing || isDisconnecting}
                   data-testid={`button-${provider}-sync`}
                 >
                   <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -132,20 +174,24 @@ export default function Settings() {
                 <Button
                   variant="outline"
                   size="default"
+                  onClick={() => disconnectMutation.mutate(provider)}
+                  disabled={isDisconnecting || isSyncing}
                   data-testid={`button-${provider}-disconnect`}
                 >
                   <Unlink className="h-4 w-4 mr-2" />
-                  Disconnect
+                  {isDisconnecting ? "Disconnecting..." : "Disconnect"}
                 </Button>
               </>
             ) : (
               <Button
                 variant="default"
                 size="default"
+                onClick={() => connectMutation.mutate(provider)}
+                disabled={isConnecting}
                 data-testid={`button-${provider}-connect`}
               >
                 <LinkIcon className="h-4 w-4 mr-2" />
-                Connect to {displayName}
+                {isConnecting ? "Connecting..." : `Connect to ${displayName}`}
               </Button>
             )}
           </div>

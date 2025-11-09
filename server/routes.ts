@@ -395,6 +395,54 @@ DRILL-001,drill,800`;
     }
   });
 
+  // Connect to cloud provider
+  app.post("/api/settings/integrations/:provider/connect", async (req, res) => {
+    try {
+      const { provider } = req.params;
+      
+      const integration = await storage.getCloudIntegration(provider);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      // TODO: Implement OAuth flow initiation
+      // For now, just mark as connected for testing
+      await storage.updateCloudIntegration(provider, {
+        status: "connected",
+      });
+      
+      res.json({ message: "Connection initiated successfully" });
+    } catch (error) {
+      console.error("Error connecting to cloud provider:", error);
+      res.status(500).json({ message: "Failed to connect to cloud provider" });
+    }
+  });
+
+  // Disconnect from cloud provider
+  app.post("/api/settings/integrations/:provider/disconnect", async (req, res) => {
+    try {
+      const { provider } = req.params;
+      
+      const integration = await storage.getCloudIntegration(provider);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      // Clear connection data
+      await storage.updateCloudIntegration(provider, {
+        status: "disconnected",
+        autoSyncEnabled: false,
+        lastSyncedAt: null,
+        lastSyncStatus: null,
+      });
+      
+      res.json({ message: "Disconnected successfully" });
+    } catch (error) {
+      console.error("Error disconnecting from cloud provider:", error);
+      res.status(500).json({ message: "Failed to disconnect from cloud provider" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

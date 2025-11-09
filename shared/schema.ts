@@ -124,6 +124,18 @@ export const maintenance = pgTable(
   (table) => [index("IDX_maintenance_date").on(table.maintenanceDate)],
 );
 
+export const maintenanceParts = pgTable(
+  "maintenance_parts",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    maintenanceId: varchar("maintenance_id").notNull().references(() => maintenance.id, { onDelete: "cascade" }),
+    partName: text("part_name").notNull(),
+    price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_maintenance_parts_maintenance_id").on(table.maintenanceId)],
+);
+
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
 });
@@ -211,6 +223,13 @@ export const insertMaintenanceSchema = createInsertSchema(maintenance).omit({
   notes: z.string().optional(),
 });
 
+export const insertMaintenancePartSchema = createInsertSchema(maintenanceParts).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places"),
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -233,3 +252,5 @@ export type Battery = typeof batteries.$inferSelect;
 export type InsertBattery = z.infer<typeof insertBatterySchema>;
 export type Maintenance = typeof maintenance.$inferSelect;
 export type InsertMaintenance = z.infer<typeof insertMaintenanceSchema>;
+export type MaintenancePart = typeof maintenanceParts.$inferSelect;
+export type InsertMaintenancePart = z.infer<typeof insertMaintenancePartSchema>;

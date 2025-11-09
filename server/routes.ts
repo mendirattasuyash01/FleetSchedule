@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
@@ -654,6 +654,104 @@ DRILL-001,drill,800`;
     } catch (error) {
       console.error("Error deleting category:", error);
       res.status(500).json({ message: "Failed to delete category" });
+    }
+  });
+
+  // Tyre routes
+  app.get("/api/tyres", isAuthenticated, async (req, res) => {
+    try {
+      const tyres = await storage.getAllTyres();
+      res.json(tyres);
+    } catch (error) {
+      console.error("Error fetching tyres:", error);
+      res.status(500).json({ message: "Failed to fetch tyres" });
+    }
+  });
+
+  app.post("/api/tyres", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTyreSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid tyre data", errors: parsed.error.errors });
+      }
+      
+      const tyre = await storage.createTyre(parsed.data);
+      res.status(201).json(tyre);
+    } catch (error: any) {
+      console.error("Error creating tyre:", error);
+      
+      // Handle unique constraint violation
+      if (error.code === '23505') {
+        return res.status(409).json({ message: "Tyre number already exists" });
+      }
+      
+      res.status(500).json({ message: "Failed to create tyre" });
+    }
+  });
+
+  app.delete("/api/tyres/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteTyre(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Tyre not found" });
+      }
+      
+      res.json({ message: "Tyre deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting tyre:", error);
+      res.status(500).json({ message: "Failed to delete tyre" });
+    }
+  });
+
+  // Battery routes
+  app.get("/api/batteries", isAuthenticated, async (req, res) => {
+    try {
+      const batteries = await storage.getAllBatteries();
+      res.json(batteries);
+    } catch (error) {
+      console.error("Error fetching batteries:", error);
+      res.status(500).json({ message: "Failed to fetch batteries" });
+    }
+  });
+
+  app.post("/api/batteries", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertBatterySchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid battery data", errors: parsed.error.errors });
+      }
+      
+      const battery = await storage.createBattery(parsed.data);
+      res.status(201).json(battery);
+    } catch (error: any) {
+      console.error("Error creating battery:", error);
+      
+      // Handle unique constraint violation
+      if (error.code === '23505') {
+        return res.status(409).json({ message: "Battery number already exists" });
+      }
+      
+      res.status(500).json({ message: "Failed to create battery" });
+    }
+  });
+
+  app.delete("/api/batteries/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteBattery(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Battery not found" });
+      }
+      
+      res.json({ message: "Battery deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting battery:", error);
+      res.status(500).json({ message: "Failed to delete battery" });
     }
   });
 

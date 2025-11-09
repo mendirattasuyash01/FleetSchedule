@@ -1,12 +1,37 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenanceWithPartsSchema, insertMaintenancePartSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenanceWithPartsSchema, insertMaintenancePartSchema, type SiteScope, type SiteAccessContext } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
 import * as XLSX from "xlsx";
 import { setupAuth, isAuthenticated, isOwner } from "./replitAuth";
+
+function buildSiteScope(user: any, siteId?: string): SiteScope {
+  if (user.role === "owner") {
+    // Owners can see all sites or a specific site
+    return {
+      includeAll: !siteId,
+      siteId: siteId || undefined,
+    };
+  } else {
+    // Non-owners must have a specific site (default for now)
+    return {
+      includeAll: false,
+      siteId: siteId || "df22753d-785b-4883-bc26-b8337e1ebebd", // Default site ID
+    };
+  }
+}
+
+function buildSiteAccessContext(user: any): SiteAccessContext {
+  const defaultSiteId = "df22753d-785b-4883-bc26-b8337e1ebebd";
+  return {
+    userId: user.id,
+    role: user.role,
+    allowedSiteIds: user.role === "owner" ? [] : [defaultSiteId],
+  };
+}
 
 // Configure multer for CSV and Excel uploads with security limits
 const upload = multer({
@@ -47,16 +72,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/vehicles", isAuthenticated, async (req, res) => {
+  app.get("/api/vehicles", isAuthenticated, async (req: any, res) => {
     try {
-      const vehicles = await storage.getAllVehicles();
+      const scope = buildSiteScope(req.user);
+      const vehicles = await storage.getAllVehicles(scope);
       
       if (vehicles.length === 0) {
         return res.json([]);
       }
       
       // Get all service records in one query
-      const allServices = await storage.getAllServiceRecords();
+      const allServices = await storage.getAllServiceRecords(scope);
       
       // Group services by vehicle ID
       const servicesByVehicleId = allServices.reduce((acc, service) => {
@@ -81,7 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV/Excel Import - Must come before /:id route
-  app.post("/api/vehicles/import", isAuthenticated, upload.single('file'), async (req, res) => {
+  app.post("/api/vehicles/import", isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
@@ -154,7 +180,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const result = await storage.createManyVehicles(validatedVehicles);
+      const context = buildSiteAccessContext(req.user);
+      const result = await storage.createManyVehicles(validatedVehicles, context);
       
       res.json({
         created: result.created.length,
@@ -170,9 +197,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Export - Must come before /:id route
-  app.get("/api/vehicles/export", isAuthenticated, isOwner, async (req, res) => {
+  app.get("/api/vehicles/export", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      const vehicles = await storage.getAllVehicles();
+      const scope = buildSiteScope(req.user);
+      const vehicles = await storage.getAllVehicles(scope);
       
       // Create CSV content
       const header = 'vehicleId,category,currentHours\n';
@@ -232,15 +260,17 @@ DRILL-001,drill,800`;
   });
 
   // Get single vehicle with service records
-  app.get("/api/vehicles/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/vehicles/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const vehicle = await storage.getVehicle(req.params.id);
+      const context = buildSiteAccessContext(req.user);
+      const vehicle = await storage.getVehicle(req.params.id, context);
       
       if (!vehicle) {
         return res.status(404).json({ message: "Vehicle not found" });
       }
       
-      const services = await storage.getServiceRecordsByVehicle(vehicle.id);
+      const context2 = buildSiteAccessContext(req.user);
+      const services = await storage.getServiceRecordsByVehicle(vehicle.id, context2);
       
       res.json({
         ...vehicle,
@@ -253,20 +283,22 @@ DRILL-001,drill,800`;
   });
 
   // Create new vehicle
-  app.post("/api/vehicles", isAuthenticated, async (req, res) => {
+  app.post("/api/vehicles", isAuthenticated, async (req: any, res) => {
     try {
       const validatedData = insertVehicleSchema.parse(req.body);
+      const context = buildSiteAccessContext(req.user);
+      const scope = buildSiteScope(req.user);
       
       // Validate that the category exists
-      const category = await storage.getCategory(validatedData.category);
+      const category = await storage.getCategory(validatedData.category, context);
       if (!category) {
         return res.status(400).json({ message: "Invalid category. Please select a valid category." });
       }
       
-      const vehicle = await storage.createVehicle(validatedData);
+      const vehicle = await storage.createVehicle(validatedData, context);
       
       // Get service schedules for this category
-      const schedules = await storage.getCategoryServiceSchedules(validatedData.category);
+      const schedules = await storage.getCategoryServiceSchedules(validatedData.category, scope);
       
       // Create service records based on category schedules
       for (const schedule of schedules) {
@@ -276,7 +308,7 @@ DRILL-001,drill,800`;
           interval: schedule.interval,
           lastServiceHours: 0,
           lastServiceDate: null,
-        });
+        }, context);
       }
       
       res.status(201).json(vehicle);
@@ -290,15 +322,16 @@ DRILL-001,drill,800`;
   });
 
   // Update vehicle hours
-  app.put("/api/vehicles/:id/hours", isAuthenticated, isOwner, async (req, res) => {
+  app.put("/api/vehicles/:id/hours", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const updateHoursSchema = z.object({
         currentHours: z.number().min(0, "Hours must be non-negative"),
       });
       
       const { currentHours } = updateHoursSchema.parse(req.body);
+      const context = buildSiteAccessContext(req.user);
       
-      const vehicle = await storage.updateVehicleHours(req.params.id, currentHours);
+      const vehicle = await storage.updateVehicleHours(req.params.id, currentHours, context);
       
       if (!vehicle) {
         return res.status(404).json({ message: "Vehicle not found" });
@@ -315,9 +348,10 @@ DRILL-001,drill,800`;
   });
 
   // Get service records for a vehicle
-  app.get("/api/vehicles/:id/services", async (req, res) => {
+  app.get("/api/vehicles/:id/services", isAuthenticated, async (req: any, res) => {
     try {
-      const services = await storage.getServiceRecordsByVehicle(req.params.id);
+      const context = buildSiteAccessContext(req.user);
+      const services = await storage.getServiceRecordsByVehicle(req.params.id, context);
       res.json(services);
     } catch (error) {
       console.error("Error fetching service records:", error);
@@ -326,9 +360,10 @@ DRILL-001,drill,800`;
   });
 
   // Get service history for a vehicle
-  app.get("/api/vehicles/:id/service-history", async (req, res) => {
+  app.get("/api/vehicles/:id/service-history", isAuthenticated, async (req: any, res) => {
     try {
-      const history = await storage.getServiceHistory(req.params.id);
+      const scope = buildSiteScope(req.user);
+      const history = await storage.getServiceHistory(req.params.id, scope);
       res.json(history);
     } catch (error) {
       console.error("Error fetching service history:", error);
@@ -337,10 +372,11 @@ DRILL-001,drill,800`;
   });
 
   // Create service record
-  app.post("/api/service-records", async (req, res) => {
+  app.post("/api/service-records", isAuthenticated, async (req: any, res) => {
     try {
       const validatedData = insertServiceRecordSchema.parse(req.body);
-      const record = await storage.createServiceRecord(validatedData);
+      const context = buildSiteAccessContext(req.user);
+      const record = await storage.createServiceRecord(validatedData, context);
       res.status(201).json(record);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -352,7 +388,7 @@ DRILL-001,drill,800`;
   });
 
   // Update service record
-  app.put("/api/service-records/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.put("/api/service-records/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const updateSchema = z.object({
         lastServiceHours: z.coerce.number().min(0, "Hours must be non-negative").optional(),
@@ -360,6 +396,7 @@ DRILL-001,drill,800`;
       });
       
       const validatedData = updateSchema.parse(req.body);
+      const context = buildSiteAccessContext(req.user);
       
       const data: any = {};
       if (validatedData.lastServiceHours !== undefined) {
@@ -369,7 +406,7 @@ DRILL-001,drill,800`;
         data.lastServiceDate = validatedData.lastServiceDate;
       }
       
-      const record = await storage.updateServiceRecord(req.params.id, data);
+      const record = await storage.updateServiceRecord(req.params.id, data, context);
       
       if (!record) {
         return res.status(404).json({ message: "Service record not found" });
@@ -386,9 +423,10 @@ DRILL-001,drill,800`;
   });
 
   // Delete vehicle
-  app.delete("/api/vehicles/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/vehicles/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      const deleted = await storage.deleteVehicle(req.params.id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteVehicle(req.params.id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Vehicle not found" });
@@ -402,9 +440,11 @@ DRILL-001,drill,800`;
   });
 
   // Cloud Integrations - Get all integrations
-  app.get("/api/settings/integrations", isAuthenticated, isOwner, async (req, res) => {
+  app.get("/api/settings/integrations", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      let integrations = await storage.getAllCloudIntegrations();
+      const scope = buildSiteScope(req.user);
+      const context = buildSiteAccessContext(req.user);
+      let integrations = await storage.getAllCloudIntegrations(scope);
       
       // Initialize default integrations if they don't exist
       const providers = ["google-sheets", "onedrive"];
@@ -415,12 +455,12 @@ DRILL-001,drill,800`;
             provider,
             status: "disconnected",
             autoSyncEnabled: false,
-          });
+          }, context);
         }
       }
       
       // Fetch again to include newly created ones
-      integrations = await storage.getAllCloudIntegrations();
+      integrations = await storage.getAllCloudIntegrations(scope);
       res.json(integrations);
     } catch (error) {
       console.error("Error fetching cloud integrations:", error);
@@ -562,7 +602,7 @@ DRILL-001,drill,800`;
     ],
   };
 
-  async function seedDefaultServiceSchedules(categoryName: string) {
+  async function seedDefaultServiceSchedules(categoryName: string, context: SiteAccessContext) {
     const schedules = DEFAULT_SCHEDULES_BY_CATEGORY[categoryName] || DEFAULT_SCHEDULES_BY_CATEGORY.default;
     
     for (const schedule of schedules) {
@@ -570,14 +610,16 @@ DRILL-001,drill,800`;
         categoryName,
         serviceType: schedule.serviceType,
         interval: schedule.interval,
-      });
+      }, context);
     }
   }
 
   // Categories - Get all categories
-  app.get("/api/categories", isAuthenticated, async (req, res) => {
+  app.get("/api/categories", isAuthenticated, async (req: any, res) => {
     try {
-      let allCategories = await storage.getAllCategories();
+      const scope = buildSiteScope(req.user);
+      const context = buildSiteAccessContext(req.user);
+      let allCategories = await storage.getAllCategories(scope);
       
       // Initialize default categories if none exist
       if (allCategories.length === 0) {
@@ -591,11 +633,11 @@ DRILL-001,drill,800`;
         ];
         
         for (const category of defaultCategories) {
-          await storage.createCategory(category);
-          await seedDefaultServiceSchedules(category.name);
+          await storage.createCategory(category, context);
+          await seedDefaultServiceSchedules(category.name, context);
         }
         
-        allCategories = await storage.getAllCategories();
+        allCategories = await storage.getAllCategories(scope);
       }
       
       res.json(allCategories);
@@ -606,9 +648,10 @@ DRILL-001,drill,800`;
   });
 
   // Create new category
-  app.post("/api/categories", isAuthenticated, isOwner, async (req, res) => {
+  app.post("/api/categories", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { name, displayName } = req.body;
+      const context = buildSiteAccessContext(req.user);
       
       // Validate inputs
       if (!name || !displayName) {
@@ -632,15 +675,15 @@ DRILL-001,drill,800`;
       }
       
       // Check if category already exists
-      const existing = await storage.getCategory(name);
+      const existing = await storage.getCategory(name, context);
       if (existing) {
         return res.status(409).json({ message: "Category already exists" });
       }
       
-      const category = await storage.createCategory({ name, displayName });
+      const category = await storage.createCategory({ name, displayName }, context);
       
       // Seed default service schedules for the new category
-      await seedDefaultServiceSchedules(name);
+      await seedDefaultServiceSchedules(name, context);
       
       res.status(201).json(category);
     } catch (error) {
@@ -650,12 +693,14 @@ DRILL-001,drill,800`;
   });
 
   // Delete category
-  app.delete("/api/categories/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/categories/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const scope = buildSiteScope(req.user);
+      const context = buildSiteAccessContext(req.user);
       
       // Find the category to get its name for vehicle check
-      const allCategories = await storage.getAllCategories();
+      const allCategories = await storage.getAllCategories(scope);
       const categoryToDelete = allCategories.find(c => c.id === id);
       
       if (!categoryToDelete) {
@@ -663,7 +708,7 @@ DRILL-001,drill,800`;
       }
       
       // Check if any vehicles use this category
-      const allVehicles = await storage.getAllVehicles();
+      const allVehicles = await storage.getAllVehicles(scope);
       const vehiclesUsingCategory = allVehicles.filter(v => v.category === categoryToDelete.name);
       
       if (vehiclesUsingCategory.length > 0) {
@@ -672,7 +717,7 @@ DRILL-001,drill,800`;
         });
       }
       
-      const deleted = await storage.deleteCategory(id);
+      const deleted = await storage.deleteCategory(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Category not found" });
@@ -686,10 +731,11 @@ DRILL-001,drill,800`;
   });
 
   // Get service schedules for a category
-  app.get("/api/categories/:categoryName/schedules", isAuthenticated, async (req, res) => {
+  app.get("/api/categories/:categoryName/schedules", isAuthenticated, async (req: any, res) => {
     try {
       const { categoryName } = req.params;
-      const schedules = await storage.getCategoryServiceSchedules(categoryName);
+      const scope = buildSiteScope(req.user);
+      const schedules = await storage.getCategoryServiceSchedules(categoryName, scope);
       res.json(schedules);
     } catch (error) {
       console.error("Error fetching category schedules:", error);
@@ -698,10 +744,11 @@ DRILL-001,drill,800`;
   });
 
   // Add service schedule to a category
-  app.post("/api/categories/:categoryName/schedules", isAuthenticated, isOwner, async (req, res) => {
+  app.post("/api/categories/:categoryName/schedules", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { categoryName } = req.params;
       const { serviceType, interval } = req.body;
+      const context = buildSiteAccessContext(req.user);
 
       if (!serviceType || !interval || interval <= 0) {
         return res.status(400).json({ message: "Invalid service type or interval" });
@@ -711,7 +758,7 @@ DRILL-001,drill,800`;
         categoryName,
         serviceType,
         interval,
-      });
+      }, context);
 
       res.json(schedule);
     } catch (error) {
@@ -721,16 +768,17 @@ DRILL-001,drill,800`;
   });
 
   // Update a service schedule
-  app.put("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.put("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
       const { serviceType, interval } = req.body;
+      const context = buildSiteAccessContext(req.user);
 
       const updateData: Partial<InsertCategoryServiceSchedule> = {};
       if (serviceType) updateData.serviceType = serviceType;
       if (interval) updateData.interval = interval;
 
-      const schedule = await storage.updateCategoryServiceSchedule(id, updateData);
+      const schedule = await storage.updateCategoryServiceSchedule(id, updateData, context);
       
       if (!schedule) {
         return res.status(404).json({ message: "Schedule not found" });
@@ -744,10 +792,11 @@ DRILL-001,drill,800`;
   });
 
   // Delete a service schedule
-  app.delete("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteCategoryServiceSchedule(id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteCategoryServiceSchedule(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Schedule not found" });
@@ -761,18 +810,20 @@ DRILL-001,drill,800`;
   });
 
   // Restore default schedules for a category
-  app.post("/api/categories/:categoryName/schedules/restore-defaults", isAuthenticated, isOwner, async (req, res) => {
+  app.post("/api/categories/:categoryName/schedules/restore-defaults", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { categoryName } = req.params;
+      const context = buildSiteAccessContext(req.user);
+      const scope = buildSiteScope(req.user);
       
       // Delete existing schedules
-      await storage.deleteCategoryServiceSchedules(categoryName);
+      await storage.deleteCategoryServiceSchedules(categoryName, context);
       
       // Seed default schedules
-      await seedDefaultServiceSchedules(categoryName);
+      await seedDefaultServiceSchedules(categoryName, context);
       
       // Return updated schedules
-      const schedules = await storage.getCategoryServiceSchedules(categoryName);
+      const schedules = await storage.getCategoryServiceSchedules(categoryName, scope);
       res.json(schedules);
     } catch (error) {
       console.error("Error restoring default schedules:", error);
@@ -818,11 +869,14 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Import - Must come before other routes
-  app.post("/api/tyres/import", isAuthenticated, upload.single('file'), async (req, res) => {
+  app.post("/api/tyres/import", isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
+
+      const scope = buildSiteScope(req.user);
+      const context = buildSiteAccessContext(req.user);
 
       let data: any[] = [];
       const fileExt = req.file.originalname.split('.').pop()?.toLowerCase();
@@ -853,7 +907,7 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       };
 
       // Get all vehicles to map vehicleId to database ID
-      const allVehicles = await storage.getAllVehicles();
+      const allVehicles = await storage.getAllVehicles(scope);
       const vehicleIdMap = new Map(allVehicles.map(v => [v.vehicleId, v.id]));
 
       for (const row of data) {
@@ -887,7 +941,7 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
             vehicleId: dbVehicleId
           };
 
-          await storage.createTyre(tyreData);
+          await storage.createTyre(tyreData, context);
           results.success++;
         } catch (error: any) {
           results.failed++;
@@ -907,9 +961,10 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Export - Must come before other routes
-  app.get("/api/tyres/export", isAuthenticated, isOwner, async (req, res) => {
+  app.get("/api/tyres/export", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      const tyres = await storage.getAllTyres();
+      const scope = buildSiteScope(req.user);
+      const tyres = await storage.getAllTyres(scope);
       
       const header = 'newTyreNo,oldTyreNo,fittingDate,purchaseDate,category,vehicleId\n';
       const rows = tyres.map(t => 
@@ -927,9 +982,10 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/tyres", isAuthenticated, async (req, res) => {
+  app.get("/api/tyres", isAuthenticated, async (req: any, res) => {
     try {
-      const tyres = await storage.getAllTyres();
+      const scope = buildSiteScope(req.user);
+      const tyres = await storage.getAllTyres(scope);
       res.json(tyres);
     } catch (error) {
       console.error("Error fetching tyres:", error);
@@ -937,9 +993,10 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/tyres/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/tyres/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const stats = await storage.getTyreStats();
+      const scope = buildSiteScope(req.user);
+      const stats = await storage.getTyreStats(scope);
       const total = stats.recent + stats.medium + stats.old;
       
       res.json({
@@ -959,7 +1016,7 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.post("/api/tyres", isAuthenticated, async (req, res) => {
+  app.post("/api/tyres", isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertTyreSchema.safeParse(req.body);
       
@@ -967,7 +1024,8 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(400).json({ message: "Invalid tyre data", errors: parsed.error.errors });
       }
       
-      const tyre = await storage.createTyre(parsed.data);
+      const context = buildSiteAccessContext(req.user);
+      const tyre = await storage.createTyre(parsed.data, context);
       res.status(201).json(tyre);
     } catch (error: any) {
       console.error("Error creating tyre:", error);
@@ -981,10 +1039,11 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.delete("/api/tyres/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/tyres/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteTyre(id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteTyre(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Tyre not found" });
@@ -1035,11 +1094,14 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Import - Must come before other routes
-  app.post("/api/batteries/import", isAuthenticated, upload.single('file'), async (req, res) => {
+  app.post("/api/batteries/import", isAuthenticated, upload.single('file'), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
+
+      const scope = buildSiteScope(req.user);
+      const context = buildSiteAccessContext(req.user);
 
       let data: any[] = [];
       const fileExt = req.file.originalname.split('.').pop()?.toLowerCase();
@@ -1070,7 +1132,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       };
 
       // Get all vehicles to map vehicleId to database ID
-      const allVehicles = await storage.getAllVehicles();
+      const allVehicles = await storage.getAllVehicles(scope);
       const vehicleIdMap = new Map(allVehicles.map(v => [v.vehicleId, v.id]));
 
       for (const row of data) {
@@ -1104,7 +1166,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
             vehicleId: dbVehicleId
           };
 
-          await storage.createBattery(batteryData);
+          await storage.createBattery(batteryData, context);
           results.success++;
         } catch (error: any) {
           results.failed++;
@@ -1124,9 +1186,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Export - Must come before other routes
-  app.get("/api/batteries/export", isAuthenticated, isOwner, async (req, res) => {
+  app.get("/api/batteries/export", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      const batteries = await storage.getAllBatteries();
+      const scope = buildSiteScope(req.user);
+      const batteries = await storage.getAllBatteries(scope);
       
       const header = 'newBatteryNo,oldBatteryNo,fittingDate,purchaseDate,category,vehicleId\n';
       const rows = batteries.map(b => 
@@ -1144,9 +1207,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/batteries", isAuthenticated, async (req, res) => {
+  app.get("/api/batteries", isAuthenticated, async (req: any, res) => {
     try {
-      const batteries = await storage.getAllBatteries();
+      const scope = buildSiteScope(req.user);
+      const batteries = await storage.getAllBatteries(scope);
       res.json(batteries);
     } catch (error) {
       console.error("Error fetching batteries:", error);
@@ -1154,9 +1218,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/batteries/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/batteries/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const stats = await storage.getBatteryStats();
+      const scope = buildSiteScope(req.user);
+      const stats = await storage.getBatteryStats(scope);
       const total = stats.recent + stats.medium + stats.old;
       
       res.json({
@@ -1176,7 +1241,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.post("/api/batteries", isAuthenticated, async (req, res) => {
+  app.post("/api/batteries", isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertBatterySchema.safeParse(req.body);
       
@@ -1184,7 +1249,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(400).json({ message: "Invalid battery data", errors: parsed.error.errors });
       }
       
-      const battery = await storage.createBattery(parsed.data);
+      const context = buildSiteAccessContext(req.user);
+      const battery = await storage.createBattery(parsed.data, context);
       res.status(201).json(battery);
     } catch (error: any) {
       console.error("Error creating battery:", error);
@@ -1198,10 +1264,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.delete("/api/batteries/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/batteries/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteBattery(id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteBattery(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Battery not found" });
@@ -1215,10 +1282,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Maintenance routes
-  app.get("/api/maintenance/stats", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/stats", isAuthenticated, async (req: any, res) => {
     try {
       const { vehicleId } = req.query;
-      const stats = await storage.getMaintenanceCostSummary(vehicleId as string);
+      const scope = buildSiteScope(req.user);
+      const stats = await storage.getMaintenanceCostSummary(vehicleId as string | undefined, scope);
       res.json(stats);
     } catch (error) {
       console.error("Error fetching maintenance cost statistics:", error);
@@ -1226,10 +1294,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/analytics/timeseries", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/analytics/timeseries", isAuthenticated, async (req: any, res) => {
     try {
       const days = parseInt(req.query.days as string) || 30;
-      const timeseries = await storage.getMaintenanceTimeSeries(days);
+      const scope = buildSiteScope(req.user);
+      const timeseries = await storage.getMaintenanceTimeSeries(days, scope);
       res.json(timeseries);
     } catch (error) {
       console.error("Error fetching maintenance time series:", error);
@@ -1237,9 +1306,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/analytics/categories", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/analytics/categories", isAuthenticated, async (req: any, res) => {
     try {
-      const categoryStats = await storage.getMaintenanceCategoryStats();
+      const scope = buildSiteScope(req.user);
+      const categoryStats = await storage.getMaintenanceCategoryStats(scope);
       res.json(categoryStats);
     } catch (error) {
       console.error("Error fetching category statistics:", error);
@@ -1247,9 +1317,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/analytics/mechanics", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/analytics/mechanics", isAuthenticated, async (req: any, res) => {
     try {
-      const mechanicStats = await storage.getMaintenanceMechanicStats();
+      const scope = buildSiteScope(req.user);
+      const mechanicStats = await storage.getMaintenanceMechanicStats(scope);
       res.json(mechanicStats);
     } catch (error) {
       console.error("Error fetching mechanic statistics:", error);
@@ -1257,9 +1328,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/analytics/insights", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/analytics/insights", isAuthenticated, async (req: any, res) => {
     try {
-      const insights = await storage.getMaintenanceInsights();
+      const scope = buildSiteScope(req.user);
+      const insights = await storage.getMaintenanceInsights(scope);
       res.json(insights);
     } catch (error) {
       console.error("Error fetching maintenance insights:", error);
@@ -1267,9 +1339,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance", isAuthenticated, async (req: any, res) => {
     try {
-      const maintenanceRecords = await storage.getAllMaintenance();
+      const scope = buildSiteScope(req.user);
+      const maintenanceRecords = await storage.getAllMaintenance(scope);
       res.json(maintenanceRecords);
     } catch (error) {
       console.error("Error fetching maintenance records:", error);
@@ -1277,10 +1350,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/vehicle/:vehicleId", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/vehicle/:vehicleId", isAuthenticated, async (req: any, res) => {
     try {
       const { vehicleId } = req.params;
-      const records = await storage.getMaintenanceByVehicleId(vehicleId);
+      const scope = buildSiteScope(req.user);
+      const records = await storage.getMaintenanceByVehicleId(vehicleId, scope);
       res.json(records);
     } catch (error) {
       console.error("Error fetching vehicle maintenance records:", error);
@@ -1288,10 +1362,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/breakdown/:vehicleId", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/breakdown/:vehicleId", isAuthenticated, async (req: any, res) => {
     try {
       const { vehicleId } = req.params;
-      const breakdown = await storage.getVehicleMaintenanceBreakdown(vehicleId);
+      const scope = buildSiteScope(req.user);
+      const breakdown = await storage.getVehicleMaintenanceBreakdown(vehicleId, scope);
       res.json(breakdown);
     } catch (error) {
       console.error("Error fetching vehicle maintenance breakdown:", error);
@@ -1299,10 +1374,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.get("/api/maintenance/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/:id", isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const record = await storage.getMaintenance(id);
+      const scope = buildSiteScope(req.user);
+      const record = await storage.getMaintenance(id, scope);
       
       if (!record) {
         return res.status(404).json({ message: "Maintenance record not found" });
@@ -1315,7 +1391,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.post("/api/maintenance", isAuthenticated, async (req, res) => {
+  app.post("/api/maintenance", isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertMaintenanceWithPartsSchema.safeParse(req.body);
       
@@ -1323,6 +1399,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
       }
       
+      const context = buildSiteAccessContext(req.user);
       const { additionalParts = [], ...mainData } = parsed.data;
       
       // Convert empty price strings to null
@@ -1337,10 +1414,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       }));
       
       if (processedParts.length > 0) {
-        const result = await storage.createMaintenanceWithParts(processedMainData, processedParts);
+        const result = await storage.createMaintenanceWithParts(processedMainData, processedParts, context);
         res.status(201).json(result);
       } else {
-        const record = await storage.createMaintenance(processedMainData);
+        const record = await storage.createMaintenance(processedMainData, context);
         res.status(201).json({ maintenance: record, parts: [] });
       }
     } catch (error: any) {
@@ -1349,7 +1426,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.put("/api/maintenance/:id", isAuthenticated, async (req, res) => {
+  app.put("/api/maintenance/:id", isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
       const parsed = insertMaintenanceSchema.partial().safeParse(req.body);
@@ -1357,6 +1434,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
       }
+      
+      const context = buildSiteAccessContext(req.user);
       
       // Convert empty price strings to null
       const processedData = {
@@ -1366,7 +1445,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         }),
       };
       
-      const record = await storage.updateMaintenance(id, processedData);
+      const record = await storage.updateMaintenance(id, processedData, context);
       
       if (!record) {
         return res.status(404).json({ message: "Maintenance record not found" });
@@ -1379,10 +1458,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.delete("/api/maintenance/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/maintenance/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteMaintenance(id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteMaintenance(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Maintenance record not found" });
@@ -1396,10 +1476,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Maintenance parts routes
-  app.get("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req, res) => {
+  app.get("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req: any, res) => {
     try {
       const { maintenanceId } = req.params;
-      const parts = await storage.getMaintenanceParts(maintenanceId);
+      const scope = buildSiteScope(req.user);
+      const parts = await storage.getMaintenanceParts(maintenanceId, scope);
       res.json(parts);
     } catch (error) {
       console.error("Error fetching maintenance parts:", error);
@@ -1407,7 +1488,7 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.post("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req, res) => {
+  app.post("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req: any, res) => {
     try {
       const { maintenanceId } = req.params;
       const parsed = insertMaintenancePartSchema.safeParse({ ...req.body, maintenanceId });
@@ -1416,7 +1497,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(400).json({ message: "Invalid part data", errors: parsed.error.errors });
       }
       
-      const part = await storage.createMaintenancePart(parsed.data);
+      const context = buildSiteAccessContext(req.user);
+      const part = await storage.createMaintenancePart(parsed.data, context);
       res.status(201).json(part);
     } catch (error: any) {
       console.error("Error creating maintenance part:", error);
@@ -1424,10 +1506,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
-  app.delete("/api/maintenance/parts/:id", isAuthenticated, isOwner, async (req, res) => {
+  app.delete("/api/maintenance/parts/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteMaintenancePart(id);
+      const context = buildSiteAccessContext(req.user);
+      const deleted = await storage.deleteMaintenancePart(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Maintenance part not found" });

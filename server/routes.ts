@@ -180,7 +180,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/vehicles", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const vehicles = await storage.getAllVehicles(scope);
       
       if (vehicles.length === 0) {
@@ -723,8 +724,9 @@ DRILL-001,drill,800`;
   // Categories - Get all categories
   app.get("/api/categories", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
-      const context = buildSiteAccessContext(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const context = buildSiteAccessContext(req.user, siteId);
       let allCategories = await storage.getAllCategories(scope);
       
       // Initialize default categories if none exist
@@ -1090,7 +1092,8 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/tyres", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const tyres = await storage.getAllTyres(scope);
       res.json(tyres);
     } catch (error) {
@@ -1101,7 +1104,8 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/tyres/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const stats = await storage.getTyreStats(scope);
       const total = stats.recent + stats.medium + stats.old;
       
@@ -1315,7 +1319,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/batteries", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const batteries = await storage.getAllBatteries(scope);
       res.json(batteries);
     } catch (error) {
@@ -1326,7 +1331,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/batteries/stats", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const stats = await storage.getBatteryStats(scope);
       const total = stats.recent + stats.medium + stats.old;
       
@@ -1403,7 +1409,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   app.get("/api/maintenance/analytics/timeseries", isAuthenticated, async (req: any, res) => {
     try {
       const days = parseInt(req.query.days as string) || 30;
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const timeseries = await storage.getMaintenanceTimeSeries(days, scope);
       res.json(timeseries);
     } catch (error) {
@@ -1414,7 +1421,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/maintenance/analytics/categories", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const categoryStats = await storage.getMaintenanceCategoryStats(scope);
       res.json(categoryStats);
     } catch (error) {
@@ -1425,7 +1433,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/maintenance/analytics/mechanics", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const mechanicStats = await storage.getMaintenanceMechanicStats(scope);
       res.json(mechanicStats);
     } catch (error) {
@@ -1436,7 +1445,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/maintenance/analytics/insights", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const insights = await storage.getMaintenanceInsights(scope);
       res.json(insights);
     } catch (error) {
@@ -1447,7 +1457,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
 
   app.get("/api/maintenance", isAuthenticated, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
       const maintenanceRecords = await storage.getAllMaintenance(scope);
       res.json(maintenanceRecords);
     } catch (error) {

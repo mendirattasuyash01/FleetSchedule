@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, Plus, Trash2, Calendar, Hash, Tag, Truck, FileDown, Download, Upload } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useSite } from "@/contexts/SiteContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +27,7 @@ import { format } from "date-fns";
 export default function Tyres() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
+  const { selectedSiteId } = useSite();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [tyreToDelete, setTyreToDelete] = useState<string | null>(null);
@@ -41,24 +43,24 @@ export default function Tyres() {
 
   // Fetch tyres
   const { data: tyres = [], isLoading: isLoadingTyres } = useQuery<Tyre[]>({
-    queryKey: ["/api/tyres"],
+    queryKey: ["/api/tyres", { siteId: selectedSiteId }],
   });
 
   // Fetch vehicles
   const { data: vehicles = [] } = useQuery<Vehicle[]>({
-    queryKey: ["/api/vehicles"],
+    queryKey: ["/api/vehicles", { siteId: selectedSiteId }],
   });
 
   // Fetch categories
   const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["/api/categories"],
+    queryKey: ["/api/categories", { siteId: selectedSiteId }],
   });
 
   // Create tyre mutation
   const createTyreMutation = useMutation({
     mutationFn: async (data: {
-      newTyreNo: string;
-      oldTyreNo: string;
+      newTyreNo?: string;
+      oldTyreNo?: string;
       fittingDate: Date;
       purchaseDate?: Date;
       category: string;
@@ -67,8 +69,8 @@ export default function Tyres() {
       return apiRequest("POST", "/api/tyres", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats", { siteId: selectedSiteId }] });
       setNewTyreNo("");
       setOldTyreNo("");
       setFittingDate("");
@@ -95,8 +97,8 @@ export default function Tyres() {
       return apiRequest("DELETE", `/api/tyres/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats", { siteId: selectedSiteId }] });
       setDeleteDialogOpen(false);
       setTyreToDelete(null);
       toast({
@@ -130,8 +132,8 @@ export default function Tyres() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres", { siteId: selectedSiteId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres/stats", { siteId: selectedSiteId }] });
       toast({
         title: "Import Complete",
         description: `Successfully imported ${data.success} tyre(s). ${data.failed > 0 ? `${data.failed} failed.` : ''}`,

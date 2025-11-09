@@ -18,26 +18,27 @@ import { InsightHighlights } from "./InsightHighlights";
 
 interface MaintenanceDashboardProps {
   onVehicleClick?: (vehicleId: string) => void;
+  selectedSiteId?: string | null;
 }
 
-export function MaintenanceDashboard({ onVehicleClick }: MaintenanceDashboardProps) {
+export function MaintenanceDashboard({ onVehicleClick, selectedSiteId }: MaintenanceDashboardProps) {
   const [trendPeriod, setTrendPeriod] = useState(30);
   const [vehicleFilter, setVehicleFilter] = useState<string>("all");
 
   // Fetch vehicles for filter
   const { data: vehicles = [] } = useQuery<Vehicle[]>({
-    queryKey: ["/api/vehicles"],
+    queryKey: ["/api/vehicles", { siteId: selectedSiteId }],
   });
 
   // Convert "all" to undefined for the API call
   const activeVehicleFilter = vehicleFilter === "all" ? undefined : vehicleFilter;
 
   // Fetch analytics data using custom hooks
-  const { data: timeSeries = [], isLoading: isLoadingTimeSeries } = useMaintenanceTimeSeries(trendPeriod);
-  const { data: categoryStats = [], isLoading: isLoadingCategories } = useMaintenanceCategoryStats();
-  const { data: mechanicStats = [], isLoading: isLoadingMechanics } = useMaintenanceMechanicStats();
-  const { data: insights, isLoading: isLoadingInsights } = useMaintenanceInsights();
-  const { data: stats, isLoading: isLoadingStats } = useMaintenanceStats(activeVehicleFilter);
+  const { data: timeSeries = [], isLoading: isLoadingTimeSeries } = useMaintenanceTimeSeries(trendPeriod, selectedSiteId);
+  const { data: categoryStats = [], isLoading: isLoadingCategories } = useMaintenanceCategoryStats(selectedSiteId);
+  const { data: mechanicStats = [], isLoading: isLoadingMechanics } = useMaintenanceMechanicStats(selectedSiteId);
+  const { data: insights, isLoading: isLoadingInsights } = useMaintenanceInsights(selectedSiteId);
+  const { data: stats, isLoading: isLoadingStats } = useMaintenanceStats(activeVehicleFilter, selectedSiteId);
 
   const handleCategoryClick = (category: string) => {
     // Filter vehicles by category and select first one

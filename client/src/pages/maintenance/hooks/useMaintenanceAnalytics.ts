@@ -55,44 +55,45 @@ export interface CostStats {
   }>;
 }
 
-export function useMaintenanceTimeSeries(days: number) {
+export function useMaintenanceTimeSeries(days: number, siteId?: string | null) {
   return useQuery<TimeSeriesData[]>({
-    queryKey: ["/api/maintenance/analytics/timeseries", days],
+    queryKey: ["/api/maintenance/analytics/timeseries", { days, siteId }],
     queryFn: async () => {
-      const res = await fetch(`/api/maintenance/analytics/timeseries?days=${days}`);
+      let url = `/api/maintenance/analytics/timeseries?days=${days}`;
+      if (siteId) url += `&siteId=${siteId}`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to fetch time series');
       return res.json();
     },
   });
 }
 
-export function useMaintenanceCategoryStats() {
+export function useMaintenanceCategoryStats(siteId?: string | null) {
   return useQuery<CategoryStats[]>({
-    queryKey: ["/api/maintenance/analytics/categories"],
+    queryKey: ["/api/maintenance/analytics/categories", { siteId }],
   });
 }
 
-export function useMaintenanceMechanicStats() {
+export function useMaintenanceMechanicStats(siteId?: string | null) {
   return useQuery<MechanicStats[]>({
-    queryKey: ["/api/maintenance/analytics/mechanics"],
+    queryKey: ["/api/maintenance/analytics/mechanics", { siteId }],
   });
 }
 
-export function useMaintenanceInsights() {
+export function useMaintenanceInsights(siteId?: string | null) {
   return useQuery<InsightsData>({
-    queryKey: ["/api/maintenance/analytics/insights"],
+    queryKey: ["/api/maintenance/analytics/insights", { siteId }],
   });
 }
 
-export function useMaintenanceStats(vehicleId?: string) {
+export function useMaintenanceStats(vehicleId?: string, siteId?: string | null) {
   return useQuery<CostStats>({
     queryKey: vehicleId 
-      ? ["/api/maintenance/stats", { vehicleId }] 
-      : ["/api/maintenance/stats"],
+      ? ["/api/maintenance/stats", { vehicleId, siteId }] 
+      : ["/api/maintenance/stats", { siteId }],
     queryFn: async () => {
-      const url = vehicleId 
-        ? `/api/maintenance/stats?vehicleId=${vehicleId}` 
-        : '/api/maintenance/stats';
+      let url = vehicleId ? `/api/maintenance/stats?vehicleId=${vehicleId}` : '/api/maintenance/stats';
+      if (siteId) url += (vehicleId ? '&' : '?') + `siteId=${siteId}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to fetch stats');
       return res.json();

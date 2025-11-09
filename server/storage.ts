@@ -80,12 +80,14 @@ export interface IStorage {
   getTyre(id: string): Promise<Tyre | undefined>;
   createTyre(tyre: InsertTyre): Promise<Tyre>;
   deleteTyre(id: string): Promise<boolean>;
+  getTyreStats(): Promise<{ recent: number; medium: number; old: number }>;
   
   // Battery operations
   getAllBatteries(): Promise<Battery[]>;
   getBattery(id: string): Promise<Battery | undefined>;
   createBattery(battery: InsertBattery): Promise<Battery>;
   deleteBattery(id: string): Promise<boolean>;
+  getBatteryStats(): Promise<{ recent: number; medium: number; old: number }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -327,6 +329,20 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  async getTyreStats(): Promise<{ recent: number; medium: number; old: number }> {
+    const result = await db.select({
+      recent: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '1 month')`,
+      medium: sql<number>`COUNT(*) FILTER (WHERE fitting_date > NOW() - INTERVAL '6 months' AND fitting_date < NOW() - INTERVAL '1 month')`,
+      old: sql<number>`COUNT(*) FILTER (WHERE fitting_date <= NOW() - INTERVAL '6 months')`,
+    }).from(tyres);
+    
+    return {
+      recent: Number(result[0]?.recent || 0),
+      medium: Number(result[0]?.medium || 0),
+      old: Number(result[0]?.old || 0),
+    };
+  }
+
   async getAllBatteries(): Promise<Battery[]> {
     return await db.select().from(batteries);
   }
@@ -344,6 +360,20 @@ export class DatabaseStorage implements IStorage {
   async deleteBattery(id: string): Promise<boolean> {
     const result = await db.delete(batteries).where(eq(batteries.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getBatteryStats(): Promise<{ recent: number; medium: number; old: number }> {
+    const result = await db.select({
+      recent: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '1 month')`,
+      medium: sql<number>`COUNT(*) FILTER (WHERE fitting_date > NOW() - INTERVAL '6 months' AND fitting_date < NOW() - INTERVAL '1 month')`,
+      old: sql<number>`COUNT(*) FILTER (WHERE fitting_date <= NOW() - INTERVAL '6 months')`,
+    }).from(batteries);
+    
+    return {
+      recent: Number(result[0]?.recent || 0),
+      medium: Number(result[0]?.medium || 0),
+      old: Number(result[0]?.old || 0),
+    };
   }
 }
 

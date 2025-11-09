@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Search, Plus, Trash2, Calendar, Hash, Tag, Truck, Battery as BatteryIcon } from "lucide-react";
+import { Loader2, Search, Plus, Trash2, Calendar, Hash, Tag, Truck, Battery as BatteryIcon, FileDown, Download, Upload } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import {
   AlertDialog,
@@ -36,6 +37,7 @@ export default function Batteries() {
   const [purchaseDate, setPurchaseDate] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch batteries
   const { data: batteries = [], isLoading: isLoadingBatteries } = useQuery<Battery[]>({
@@ -94,6 +96,7 @@ export default function Batteries() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
       setDeleteDialogOpen(false);
       setBatteryToDelete(null);
       toast({
@@ -105,6 +108,42 @@ export default function Batteries() {
       toast({
         title: "Error",
         description: error?.message || "Failed to delete battery",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Import mutation
+  const importBatteriesMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await fetch('/api/batteries/import', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Import failed');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/batteries/stats"] });
+      toast({
+        title: "Import Complete",
+        description: `Successfully imported ${data.success} battery(s). ${data.failed > 0 ? `${data.failed} failed.` : ''}`,
+      });
+      if (data.errors && data.errors.length > 0) {
+        console.error("Import errors:", data.errors);
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Import Failed",
+        description: error?.message || "Failed to import batteries",
         variant: "destructive",
       });
     },
@@ -152,6 +191,23 @@ export default function Batteries() {
     }
   };
 
+  const handleDownloadTemplate = (format: string) => {
+    const url = `/api/batteries/template?format=${format}`;
+    window.location.href = url;
+  };
+
+  const handleExport = () => {
+    window.location.href = '/api/batteries/export';
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      importBatteriesMutation.mutate(file);
+      e.target.value = '';
+    }
+  };
+
   // Filter batteries based on search query
   const filteredBatteries = batteries.filter((battery) => {
     const vehicle = vehicles.find(v => v.id === battery.vehicleId);
@@ -173,7 +229,7 @@ export default function Batteries() {
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       <div className="bg-gradient-to-br from-primary/5 via-background to-accent/5 border-b shadow-sm">
         <div className="container mx-auto px-6 py-8">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold flex items-center gap-3" data-testid="text-page-title">
                 <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
@@ -184,6 +240,63 @@ export default function Batteries() {
               <p className="text-muted-foreground mt-2 text-sm">
                 Track and manage battery replacements for your fleet
               </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="default"
+                    data-testid="button-download-template"
+                  >
+                    <FileDown className="h-4 w-4 mr-2" />
+                    Download Template
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem 
+                    onClick={() => handleDownloadTemplate('csv')}
+                    data-testid="menu-item-template-csv"
+                  >
+                    CSV Template
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => handleDownloadTemplate('excel')}
+                    data-testid="menu-item-template-excel"
+                  >
+                    Excel Template
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {isOwner && (
+                <Button 
+                  variant="outline" 
+                  size="default"
+                  onClick={handleExport}
+                  data-testid="button-export-csv"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+              )}
+              <Button 
+                variant="outline" 
+                size="default"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importBatteriesMutation.isPending}
+                data-testid="button-import-csv"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                {importBatteriesMutation.isPending ? "Importing..." : "Import"}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,.xls,.xlsx"
+                onChange={handleFileSelect}
+                className="hidden"
+                data-testid="input-file-upload"
+              />
             </div>
           </div>
         </div>

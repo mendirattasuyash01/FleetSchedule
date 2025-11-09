@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search } from "lucide-react";
+import { useState, useMemo, useRef } from "react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2 } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -8,8 +8,46 @@ import VehicleCard, { Vehicle, VehicleService } from "@/components/VehicleCard";
 import UpdateHoursDialog from "@/components/UpdateHoursDialog";
 import VehicleDetailDialog from "@/components/VehicleDetailDialog";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription, 
+  DialogFooter, 
+  DialogHeader, 
+  DialogTitle 
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
 import { useToast } from "@/hooks/use-toast";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { insertVehicleSchema } from "@shared/schema";
+import { z } from "zod";
 
 interface ApiVehicle {
   id: string;
@@ -52,6 +90,12 @@ function transformApiVehicle(apiVehicle: ApiVehicle): Vehicle {
   };
 }
 
+const addVehicleFormSchema = insertVehicleSchema.extend({
+  currentHours: z.coerce.number().min(0, "Hours must be non-negative"),
+});
+
+type AddVehicleFormValues = z.infer<typeof addVehicleFormSchema>;
+
 export default function Dashboard() {
   const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
@@ -59,6 +103,21 @@ export default function Dashboard() {
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [vehicleToDelete, setVehicleToDelete] = useState<{ id: string; dbId: string } | null>(null);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importResults, setImportResults] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const addVehicleForm = useForm<AddVehicleFormValues>({
+    resolver: zodResolver(addVehicleFormSchema),
+    defaultValues: {
+      vehicleId: "",
+      category: "",
+      currentHours: 0,
+    },
+  });
 
   const { data: apiVehicles = [], isLoading, isError } = useQuery<ApiVehicle[]>({
     queryKey: ["/api/vehicles"],
@@ -87,6 +146,87 @@ export default function Dashboard() {
       toast({
         title: "Error",
         description: "Failed to update vehicle hours",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const addVehicleMutation = useMutation({
+    mutationFn: async (data: AddVehicleFormValues) => {
+      return apiRequest("POST", "/api/vehicles", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      setAddDialogOpen(false);
+      addVehicleForm.reset();
+      toast({
+        title: "Success",
+        description: "Vehicle added successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add vehicle",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteVehicleMutation = useMutation({
+    mutationFn: async (dbId: string) => {
+      return apiRequest("DELETE", `/api/vehicles/${dbId}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      setDeleteDialogOpen(false);
+      setVehicleToDelete(null);
+      toast({
+        title: "Success",
+        description: "Vehicle deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete vehicle",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const importVehiclesMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await fetch('/api/vehicles/import', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Import failed');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      setImportResults(data);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      toast({
+        title: "Import Complete",
+        description: `Created: ${data.created}, Skipped: ${data.duplicatesSkipped}, Errors: ${data.validationErrors}`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Import Failed",
+        description: error?.message || "Failed to import vehicles",
         variant: "destructive",
       });
     },
@@ -134,6 +274,56 @@ export default function Dashboard() {
     updateHoursMutation.mutate({ id: vehicleId, currentHours: newHours });
   };
 
+  const handleAddVehicle = (data: AddVehicleFormValues) => {
+    addVehicleMutation.mutate(data);
+  };
+
+  const handleDeleteVehicle = (vehicleId: string) => {
+    const apiVehicle = apiVehicles.find(v => v.vehicleId === vehicleId);
+    if (apiVehicle) {
+      setVehicleToDelete({ id: vehicleId, dbId: apiVehicle.id });
+      setDeleteDialogOpen(true);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (vehicleToDelete) {
+      deleteVehicleMutation.mutate(vehicleToDelete.dbId);
+    }
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      importVehiclesMutation.mutate(file);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const response = await fetch('/api/vehicles/export');
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vehicles.csv';
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast({
+        title: "Export Complete",
+        description: "Vehicle data exported successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Export Failed",
+        description: "Failed to export vehicle data",
+        variant: "destructive",
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -169,6 +359,44 @@ export default function Dashboard() {
               <p className="text-muted-foreground mt-1">
                 Monitor and manage service schedules for your entire fleet
               </p>
+            </div>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                size="default"
+                onClick={handleExport}
+                data-testid="button-export-csv"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+              <Button 
+                variant="outline" 
+                size="default"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importVehiclesMutation.isPending}
+                data-testid="button-import-csv"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                {importVehiclesMutation.isPending ? "Importing..." : "Import"}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv"
+                onChange={handleFileSelect}
+                className="hidden"
+                data-testid="input-file-upload"
+              />
+              <Button 
+                variant="default" 
+                size="default"
+                onClick={() => setAddDialogOpen(true)}
+                data-testid="button-add-vehicle"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Vehicle
+              </Button>
             </div>
           </div>
         </div>
@@ -236,6 +464,7 @@ export default function Dashboard() {
                 vehicle={vehicle}
                 onViewDetails={handleViewDetails}
                 onUpdateHours={handleUpdateHours}
+                onDelete={handleDeleteVehicle}
               />
             ))}
           </div>
@@ -261,6 +490,168 @@ export default function Dashboard() {
         vehicle={selectedVehicle}
         onUpdateHours={handleUpdateHours}
       />
+
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent data-testid="dialog-add-vehicle">
+          <DialogHeader>
+            <DialogTitle>Add New Vehicle</DialogTitle>
+            <DialogDescription>
+              Enter the vehicle details to add it to your fleet
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...addVehicleForm}>
+            <form onSubmit={addVehicleForm.handleSubmit(handleAddVehicle)} className="space-y-4">
+              <FormField
+                control={addVehicleForm.control}
+                name="vehicleId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Vehicle ID</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="e.g., LOADER-001" 
+                        {...field} 
+                        data-testid="input-vehicle-id"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={addVehicleForm.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-category">
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="loader">Loader</SelectItem>
+                        <SelectItem value="tipper">Tipper</SelectItem>
+                        <SelectItem value="drill">Drill</SelectItem>
+                        <SelectItem value="kobelco">Kobelco</SelectItem>
+                        <SelectItem value="jcb">JCB</SelectItem>
+                        <SelectItem value="hyva">Hyva</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={addVehicleForm.control}
+                name="currentHours"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Current Hours</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        placeholder="0" 
+                        {...field} 
+                        data-testid="input-current-hours"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setAddDialogOpen(false)}
+                  data-testid="button-cancel-add"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={addVehicleMutation.isPending}
+                  data-testid="button-submit-add"
+                >
+                  {addVehicleMutation.isPending ? "Adding..." : "Add Vehicle"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent data-testid="dialog-delete-vehicle">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Vehicle</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete vehicle {vehicleToDelete?.id}? This action cannot be undone and will also remove all service records for this vehicle.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={deleteVehicleMutation.isPending}
+              data-testid="button-confirm-delete"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteVehicleMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {importResults && (
+        <Dialog open={!!importResults} onOpenChange={() => setImportResults(null)}>
+          <DialogContent data-testid="dialog-import-results">
+            <DialogHeader>
+              <DialogTitle>Import Results</DialogTitle>
+              <DialogDescription>
+                Summary of the CSV import operation
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Total Processed:</span>
+                <span className="text-sm font-medium">{importResults.totalProcessed}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Created:</span>
+                <span className="text-sm font-medium text-service-ok">{importResults.created}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Duplicates Skipped:</span>
+                <span className="text-sm font-medium text-service-dueSoon">{importResults.duplicatesSkipped}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Validation Errors:</span>
+                <span className="text-sm font-medium text-destructive">{importResults.validationErrors}</span>
+              </div>
+              {importResults.errors && importResults.errors.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <p className="text-sm font-medium">Errors:</p>
+                  <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1">
+                    {importResults.errors.map((err: any, idx: number) => (
+                      <div key={idx} className="text-xs text-destructive">
+                        Row {err.row} ({err.vehicleId}): {err.error}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setImportResults(null)} data-testid="button-close-results">
+                Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

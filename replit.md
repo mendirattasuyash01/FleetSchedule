@@ -47,12 +47,14 @@ Preferred communication style: Simple, everyday language.
     - Owners can access all sites (`includeAll: true`), users restricted to `allowedSiteIds`
   - **Security**: Access control enforced at storage layer - prevents cross-site data leakage
   - **Analytics**: All maintenance analytics endpoints support site filtering (timeseries, categories, mechanics, insights)
-- **Frontend Implementation**: 🔄 PENDING
-  - Site context provider for global state management
-  - Site selector UI in header (dropdown with "All Sites" option for owners)
-  - Site management interface in Settings (owner-only CRUD)
-  - Update all data fetching hooks to include siteId parameter
-  - Analytics dashboard updates for site filtering
+- **Frontend Implementation**: ✅ COMPLETE (November 2025)
+  - **Site Context Provider**: Global state management with `useSite()` hook, localStorage persistence, and reactive site selection
+  - **Site Selector UI**: Header dropdown with "All Sites" option for owners, restricted to assigned sites for users
+  - **Site Management Interface**: Owner-only Settings page for CRUD operations on sites (create, edit, delete with default site protection)
+  - **Data Filtering**: All data fetching hooks updated across Dashboard, Tyres, Batteries, and Maintenance pages to include `{ siteId }` in query keys using object syntax pattern
+  - **Cache Invalidation**: Fixed 22 mutation invalidation calls across 4 pages to match new query key structure with site filtering
+  - **Analytics Dashboard**: All maintenance analytics hooks (timeseries, categories, mechanics, insights, stats) accept and propagate siteId for proper multi-site filtering
+  - **QueryClient Enhancement**: Enhanced `getQueryFn` to handle mixed query key types (path segments + query parameters) with proper serialization
 
 ### Features
 - **Category Management**: Create, update, and delete custom vehicle categories via a Settings page. Dynamic category filtering and validation. Default categories are seeded.

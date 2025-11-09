@@ -408,12 +408,17 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="border-b">
-        <div className="container mx-auto px-6 py-6">
-          <div className="flex items-center justify-between mb-2">
+      <div className="bg-gradient-to-br from-primary/5 via-background to-accent/5 border-b shadow-sm">
+        <div className="container mx-auto px-6 py-8">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-3xl font-bold" data-testid="text-page-title">Fleet Service Management</h1>
-              <p className="text-muted-foreground mt-1">
+              <h1 className="text-3xl font-bold flex items-center gap-3" data-testid="text-page-title">
+                <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
+                  <Truck className="h-6 w-6" />
+                </div>
+                Fleet Service Management
+              </h1>
+              <p className="text-muted-foreground mt-2 text-sm">
                 Monitor and manage service schedules for your entire fleet
               </p>
             </div>

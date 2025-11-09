@@ -29,6 +29,13 @@ export const cloudIntegrations = pgTable("cloud_integrations", {
   config: text("config"),
 });
 
+export const categories = pgTable("categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
 });
@@ -50,6 +57,11 @@ export const updateCloudIntegrationSchema = z.object({
   config: z.string().optional(),
 });
 
+export const insertCategorySchema = createInsertSchema(categories).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -57,3 +69,5 @@ export type ServiceRecord = typeof serviceRecords.$inferSelect;
 export type InsertCloudIntegration = z.infer<typeof insertCloudIntegrationSchema>;
 export type UpdateCloudIntegration = z.infer<typeof updateCloudIntegrationSchema>;
 export type CloudIntegration = typeof cloudIntegrations.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type InsertCategory = z.infer<typeof insertCategorySchema>;

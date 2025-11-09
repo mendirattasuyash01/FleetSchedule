@@ -11,10 +11,10 @@
   --elevate-2: rgba(0,0,0, .08);
   
   /* Professional color palette */
-  --background: 220 16% 97%;
-  --foreground: 222 47% 11%;
-  --border: 220 13% 91%;
-  --card: 0 0% 100%;
+  --background: 217.5deg 7.84% 80%;
+  --foreground: 261deg 78.74% 49.8%;
+  --border: 261deg 78.74% 49.8%;
+  --card: 261deg 78.74% 49.8%;
   --card-foreground: 222 47% 11%;
   --card-border: 220 13% 91%;
   
@@ -34,27 +34,27 @@
   --popover-border: 220 13% 91%;
   
   /* Primary: Professional deep blue */
-  --primary: 217 89% 48%;
-  --primary-foreground: 0 0% 100%;
+  --primary: 217.5deg 7.84% 80%;
+  --primary-foreground: 261deg 78.74% 49.8%;
   
   /* Secondary: Neutral gray */
-  --secondary: 220 9% 92%;
-  --secondary-foreground: 222 47% 11%;
+  --secondary: 228deg 4.85% 40.39%;
+  --secondary-foreground: 230deg 14.63% 16.08%;
   
   /* Muted: Soft gray */
-  --muted: 220 13% 95%;
-  --muted-foreground: 220 9% 46%;
+  --muted: 261deg 78.74% 49.8%;
+  --muted-foreground: 230deg 14.63% 16.08%;
   
   /* Accent: Vibrant teal for highlights */
-  --accent: 176 58% 92%;
-  --accent-foreground: 176 58% 24%;
+  --accent: 230deg 14.63% 16.08%;
+  --accent-foreground: 230deg 14.63% 16.08%;
   
   /* Destructive */
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   
   /* Input */
-  --input: 220 13% 88%;
+  --input: 230deg 14.63% 16.08%;
   --ring: 217 89% 48%;
   
   /* Chart colors - Professional palette */

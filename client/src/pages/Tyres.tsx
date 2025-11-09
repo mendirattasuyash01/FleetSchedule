@@ -109,18 +109,27 @@ export default function Tyres() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!newTyreNo || !oldTyreNo || !fittingDate || !selectedCategory || !selectedVehicle) {
+    if (!newTyreNo && !oldTyreNo) {
       toast({
         title: "Validation Error",
-        description: "Please fill in all fields",
+        description: "At least one tyre number (new or old) is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!fittingDate || !selectedCategory || !selectedVehicle) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
         variant: "destructive",
       });
       return;
     }
 
     createTyreMutation.mutate({
-      newTyreNo,
-      oldTyreNo,
+      newTyreNo: newTyreNo || undefined,
+      oldTyreNo: oldTyreNo || undefined,
       fittingDate: new Date(fittingDate),
       category: selectedCategory,
       vehicleId: selectedVehicle,
@@ -143,8 +152,8 @@ export default function Tyres() {
     const vehicle = vehicles.find(v => v.id === tyre.vehicleId);
     const searchLower = searchQuery.toLowerCase();
     return (
-      tyre.newTyreNo.toLowerCase().includes(searchLower) ||
-      tyre.oldTyreNo.toLowerCase().includes(searchLower) ||
+      tyre.newTyreNo?.toLowerCase().includes(searchLower) ||
+      tyre.oldTyreNo?.toLowerCase().includes(searchLower) ||
       tyre.category.toLowerCase().includes(searchLower) ||
       vehicle?.vehicleId.toLowerCase().includes(searchLower)
     );
@@ -183,13 +192,13 @@ export default function Tyres() {
               <Plus className="h-5 w-5" />
               Add New Tyre
             </CardTitle>
-            <CardDescription>Enter tyre details and fitting information</CardDescription>
+            <CardDescription>Enter tyre details and fitting information (at least one tyre number required)</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="newTyreNo">New Tyre Number *</Label>
+                  <Label htmlFor="newTyreNo">New Tyre Number</Label>
                   <Input
                     id="newTyreNo"
                     placeholder="e.g., TYR-2024-001"
@@ -200,7 +209,7 @@ export default function Tyres() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="oldTyreNo">Old Tyre Number *</Label>
+                  <Label htmlFor="oldTyreNo">Old Tyre Number</Label>
                   <Input
                     id="oldTyreNo"
                     placeholder="e.g., TYR-2023-045"
@@ -316,15 +325,21 @@ export default function Tyres() {
                     >
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <div className="flex items-center gap-1 text-sm">
-                            <Hash className="h-4 w-4 text-primary" />
-                            <span className="font-mono font-semibold">{tyre.newTyreNo}</span>
-                          </div>
-                          <span className="text-muted-foreground">→</span>
-                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                            <Hash className="h-4 w-4" />
-                            <span className="font-mono">{tyre.oldTyreNo}</span>
-                          </div>
+                          {tyre.newTyreNo && (
+                            <div className="flex items-center gap-1 text-sm">
+                              <Hash className="h-4 w-4 text-primary" />
+                              <span className="font-mono font-semibold">{tyre.newTyreNo}</span>
+                            </div>
+                          )}
+                          {tyre.newTyreNo && tyre.oldTyreNo && (
+                            <span className="text-muted-foreground">→</span>
+                          )}
+                          {tyre.oldTyreNo && (
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                              <Hash className="h-4 w-4" />
+                              <span className="font-mono">{tyre.oldTyreNo}</span>
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-4 flex-wrap text-sm text-muted-foreground">
                           <div className="flex items-center gap-1">

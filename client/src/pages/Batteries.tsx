@@ -109,18 +109,27 @@ export default function Batteries() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!newBatteryNo || !oldBatteryNo || !fittingDate || !selectedCategory || !selectedVehicle) {
+    if (!newBatteryNo && !oldBatteryNo) {
       toast({
         title: "Validation Error",
-        description: "Please fill in all fields",
+        description: "At least one battery number (new or old) is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!fittingDate || !selectedCategory || !selectedVehicle) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields",
         variant: "destructive",
       });
       return;
     }
 
     createBatteryMutation.mutate({
-      newBatteryNo,
-      oldBatteryNo,
+      newBatteryNo: newBatteryNo || undefined,
+      oldBatteryNo: oldBatteryNo || undefined,
       fittingDate: new Date(fittingDate),
       category: selectedCategory,
       vehicleId: selectedVehicle,
@@ -143,8 +152,8 @@ export default function Batteries() {
     const vehicle = vehicles.find(v => v.id === battery.vehicleId);
     const searchLower = searchQuery.toLowerCase();
     return (
-      battery.newBatteryNo.toLowerCase().includes(searchLower) ||
-      battery.oldBatteryNo.toLowerCase().includes(searchLower) ||
+      battery.newBatteryNo?.toLowerCase().includes(searchLower) ||
+      battery.oldBatteryNo?.toLowerCase().includes(searchLower) ||
       battery.category.toLowerCase().includes(searchLower) ||
       vehicle?.vehicleId.toLowerCase().includes(searchLower)
     );
@@ -183,13 +192,13 @@ export default function Batteries() {
               <Plus className="h-5 w-5" />
               Add New Battery
             </CardTitle>
-            <CardDescription>Enter battery details and fitting information</CardDescription>
+            <CardDescription>Enter battery details and fitting information (at least one battery number required)</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="newBatteryNo">New Battery Number *</Label>
+                  <Label htmlFor="newBatteryNo">New Battery Number</Label>
                   <Input
                     id="newBatteryNo"
                     placeholder="e.g., BAT-2024-001"
@@ -200,7 +209,7 @@ export default function Batteries() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="oldBatteryNo">Old Battery Number *</Label>
+                  <Label htmlFor="oldBatteryNo">Old Battery Number</Label>
                   <Input
                     id="oldBatteryNo"
                     placeholder="e.g., BAT-2023-045"
@@ -316,15 +325,21 @@ export default function Batteries() {
                     >
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <div className="flex items-center gap-1 text-sm">
-                            <Hash className="h-4 w-4 text-primary" />
-                            <span className="font-mono font-semibold">{battery.newBatteryNo}</span>
-                          </div>
-                          <span className="text-muted-foreground">→</span>
-                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                            <Hash className="h-4 w-4" />
-                            <span className="font-mono">{battery.oldBatteryNo}</span>
-                          </div>
+                          {battery.newBatteryNo && (
+                            <div className="flex items-center gap-1 text-sm">
+                              <Hash className="h-4 w-4 text-primary" />
+                              <span className="font-mono font-semibold">{battery.newBatteryNo}</span>
+                            </div>
+                          )}
+                          {battery.newBatteryNo && battery.oldBatteryNo && (
+                            <span className="text-muted-foreground">→</span>
+                          )}
+                          {battery.oldBatteryNo && (
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                              <Hash className="h-4 w-4" />
+                              <span className="font-mono">{battery.oldBatteryNo}</span>
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-4 flex-wrap text-sm text-muted-foreground">
                           <div className="flex items-center gap-1">

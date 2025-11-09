@@ -1,7 +1,7 @@
-# Vehicle Service Scheduling System
+# SKY Fleet Management Service
 
 ## Overview
-This project is a fleet management system designed to track and manage service schedules for over 500 vehicles across customizable categories. It monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can manage vehicles, import/export fleet data, and track service history to ensure timely maintenance. The system aims to streamline fleet maintenance operations and provide clear insights into vehicle service needs.
+SKY Fleet Management Service is a fleet management system designed to track and manage service schedules for over 500 vehicles across customizable categories. It monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can manage vehicles, import/export fleet data, and track service history to ensure timely maintenance. The system aims to streamline fleet maintenance operations and provide clear insights into vehicle service needs.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.

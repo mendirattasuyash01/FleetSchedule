@@ -15,7 +15,7 @@ export default function Landing() {
             <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
               <TruckIcon className="h-5 w-5" />
             </div>
-            <h1 className="text-xl font-bold">Fleet Manager</h1>
+            <h1 className="text-xl font-bold">SKY Fleet Management</h1>
           </div>
           <Button onClick={handleLogin} data-testid="button-login" className="shadow-md">
             Log In
@@ -32,7 +32,7 @@ export default function Landing() {
               </div>
             </div>
             <h2 className="text-5xl md:text-6xl font-bold tracking-tight bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-transparent">
-              Vehicle Service<br />Scheduling System
+              SKY Fleet<br />Management Service
             </h2>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Track and manage service schedules for your entire fleet. 
@@ -105,7 +105,7 @@ export default function Landing() {
 
       <footer className="border-t bg-card/30 backdrop-blur-sm py-6 mt-auto">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          Professional Fleet Management System
+          SKY Fleet Management Service
         </div>
       </footer>
     </div>

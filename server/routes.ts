@@ -522,8 +522,9 @@ DRILL-001,drill,800`;
   });
 
   // Helper function to seed default service schedules for a category
-  async function seedDefaultServiceSchedules(categoryName: string) {
-    const defaultSchedules = [
+  // Category-specific default service schedules
+  const DEFAULT_SCHEDULES_BY_CATEGORY: Record<string, Array<{ serviceType: string; interval: number }>> = {
+    hyva: [
       { serviceType: "Oil Service", interval: 500 },
       { serviceType: "100 Service", interval: 2500 },
       { serviceType: "200 Service", interval: 3500 },
@@ -533,9 +534,38 @@ DRILL-001,drill,800`;
       { serviceType: "Filter Service", interval: 2000 },
       { serviceType: "Gear Oil Service", interval: 5000 },
       { serviceType: "Hydraulic Oil Service", interval: 5000 },
-    ];
+    ],
+    loader: [
+      { serviceType: "Oil Service", interval: 250 },
+      { serviceType: "Filter Service", interval: 500 },
+      { serviceType: "Hydraulic Oil Service", interval: 1000 },
+      { serviceType: "Transmission Service", interval: 1500 },
+      { serviceType: "Major Service", interval: 2000 },
+    ],
+    tipper: [
+      { serviceType: "Oil Service", interval: 500 },
+      { serviceType: "Filter Service", interval: 1000 },
+      { serviceType: "Brake Service", interval: 2500 },
+      { serviceType: "Major Service", interval: 5000 },
+    ],
+    drill: [
+      { serviceType: "Oil Service", interval: 100 },
+      { serviceType: "Filter Service", interval: 200 },
+      { serviceType: "Hydraulic System Check", interval: 500 },
+      { serviceType: "Major Service", interval: 1000 },
+    ],
+    // Generic default for any other category
+    default: [
+      { serviceType: "Oil Service", interval: 500 },
+      { serviceType: "Filter Service", interval: 1000 },
+      { serviceType: "Major Service", interval: 2500 },
+    ],
+  };
+
+  async function seedDefaultServiceSchedules(categoryName: string) {
+    const schedules = DEFAULT_SCHEDULES_BY_CATEGORY[categoryName] || DEFAULT_SCHEDULES_BY_CATEGORY.default;
     
-    for (const schedule of defaultSchedules) {
+    for (const schedule of schedules) {
       await storage.createCategoryServiceSchedule({
         categoryName,
         serviceType: schedule.serviceType,
@@ -652,6 +682,96 @@ DRILL-001,drill,800`;
     } catch (error) {
       console.error("Error deleting category:", error);
       res.status(500).json({ message: "Failed to delete category" });
+    }
+  });
+
+  // Get service schedules for a category
+  app.get("/api/categories/:categoryName/schedules", isAuthenticated, async (req, res) => {
+    try {
+      const { categoryName } = req.params;
+      const schedules = await storage.getCategoryServiceSchedules(categoryName);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching category schedules:", error);
+      res.status(500).json({ message: "Failed to fetch category schedules" });
+    }
+  });
+
+  // Add service schedule to a category
+  app.post("/api/categories/:categoryName/schedules", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { categoryName } = req.params;
+      const { serviceType, interval } = req.body;
+
+      if (!serviceType || !interval || interval <= 0) {
+        return res.status(400).json({ message: "Invalid service type or interval" });
+      }
+
+      const schedule = await storage.createCategoryServiceSchedule({
+        categoryName,
+        serviceType,
+        interval,
+      });
+
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error creating category schedule:", error);
+      res.status(500).json({ message: "Failed to create category schedule" });
+    }
+  });
+
+  // Update a service schedule
+  app.put("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { serviceType, interval } = req.body;
+
+      const updateData: Partial<InsertCategoryServiceSchedule> = {};
+      if (serviceType) updateData.serviceType = serviceType;
+      if (interval) updateData.interval = interval;
+
+      const schedule = await storage.updateCategoryServiceSchedule(id, updateData);
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error updating category schedule:", error);
+      res.status(500).json({ message: "Failed to update category schedule" });
+    }
+  });
+
+  // Delete a service schedule
+  app.delete("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteCategoryServiceSchedule(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Schedule not found" });
+      }
+      
+      res.json({ message: "Schedule deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting category schedule:", error);
+      res.status(500).json({ message: "Failed to delete category schedule" });
+    }
+  });
+
+  // Restore default schedules for a category
+  app.post("/api/categories/:categoryName/schedules/restore-defaults", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { categoryName } = req.params;
+      
+      // Delete existing schedules
+      await storage.deleteCategoryServiceSchedules(categoryName);
+      
+      // Seed default schedules
+      await seedDefaultServiceSchedules(categoryName);
+      
+      // Return updated schedules
+      const schedules = await storage.getCategoryServiceSchedules(categoryName);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error restoring default schedules:", error);
+      res.status(500).json({ message: "Failed to restore default schedules" });
     }
   });
 

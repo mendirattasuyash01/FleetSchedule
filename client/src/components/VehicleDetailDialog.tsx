@@ -8,14 +8,16 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Vehicle } from "./VehicleCard";
 import ServiceDetailTable, { ServiceDetail } from "./ServiceDetailTable";
 import ServiceStatusBadge, { ServiceStatus } from "./ServiceStatusBadge";
 import EditServiceRecordDialog from "./EditServiceRecordDialog";
-import { Edit } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
+import { Edit, Clock } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 interface VehicleDetailDialogProps {
   open: boolean;
@@ -76,6 +78,10 @@ export default function VehicleDetailDialog({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
       await queryClient.refetchQueries({ queryKey: ["/api/vehicles"] });
+      if (vehicle?.dbId) {
+        await queryClient.invalidateQueries({ queryKey: [`/api/vehicles/${vehicle.dbId}/service-history`] });
+        await queryClient.refetchQueries({ queryKey: [`/api/vehicles/${vehicle.dbId}/service-history`] });
+      }
       toast({
         title: "Success",
         description: "Service record updated successfully",
@@ -108,6 +114,19 @@ export default function VehicleDetailDialog({
   const handleUpdateService = (recordId: string, hours: number, date: Date | null) => {
     updateServiceMutation.mutate({ recordId, hours, date });
   };
+
+  const { data: serviceHistory = [], isLoading: historyLoading } = useQuery<Array<{
+    id: string;
+    vehicleId: string;
+    serviceType: string;
+    serviceHours: number;
+    serviceDate: string | null;
+    interval: number;
+    createdAt: string;
+  }>>({
+    queryKey: [`/api/vehicles/${vehicle?.dbId}/service-history`],
+    enabled: !!vehicle?.dbId && open,
+  });
 
   if (!vehicle) return null;
 
@@ -170,14 +189,66 @@ export default function VehicleDetailDialog({
             </div>
           </div>
 
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Service Schedule</h3>
-            <ServiceDetailTable 
-              services={serviceDetails} 
-              currentHours={vehicle.currentHours}
-              onEditService={handleEditService}
-            />
-          </div>
+          <Tabs defaultValue="schedule" className="w-full">
+            <TabsList className="w-full grid grid-cols-2">
+              <TabsTrigger value="schedule" data-testid="tab-service-schedule">
+                Service Schedule
+              </TabsTrigger>
+              <TabsTrigger value="history" data-testid="tab-service-history">
+                <Clock className="h-4 w-4 mr-2" />
+                Service History ({serviceHistory.length})
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="schedule" className="mt-4">
+              <ServiceDetailTable 
+                services={serviceDetails} 
+                currentHours={vehicle.currentHours}
+                onEditService={handleEditService}
+              />
+            </TabsContent>
+            
+            <TabsContent value="history" className="mt-4">
+              {historyLoading ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Loading service history...
+                </div>
+              ) : serviceHistory.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground" data-testid="text-no-service-history">
+                  No service history available yet. Service history will be recorded when you update service records.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full" data-testid="table-service-history">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 px-4 font-semibold">Service Type</th>
+                        <th className="text-left py-3 px-4 font-semibold">Hours</th>
+                        <th className="text-left py-3 px-4 font-semibold">Service Date</th>
+                        <th className="text-left py-3 px-4 font-semibold">Interval</th>
+                        <th className="text-left py-3 px-4 font-semibold">Recorded</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {serviceHistory.map((entry) => (
+                        <tr key={entry.id} className="border-b hover-elevate" data-testid={`row-service-history-${entry.id}`}>
+                          <td className="py-3 px-4">{entry.serviceType}</td>
+                          <td className="py-3 px-4 font-mono">{entry.serviceHours.toLocaleString()}</td>
+                          <td className="py-3 px-4">
+                            {entry.serviceDate ? format(new Date(entry.serviceDate), "MMM dd, yyyy") : "—"}
+                          </td>
+                          <td className="py-3 px-4 font-mono">{entry.interval.toLocaleString()}h</td>
+                          <td className="py-3 px-4 text-sm text-muted-foreground">
+                            {format(new Date(entry.createdAt), "MMM dd, yyyy HH:mm")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
 
         <EditServiceRecordDialog

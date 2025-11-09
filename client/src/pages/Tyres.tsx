@@ -1,0 +1,386 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Search, Plus, Trash2, Calendar, Hash, Tag, Truck } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { Tyre, Vehicle, Category } from "@shared/schema";
+import { format } from "date-fns";
+
+export default function Tyres() {
+  const { toast } = useToast();
+  const { isOwner } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [tyreToDelete, setTyreToDelete] = useState<string | null>(null);
+
+  // Form state
+  const [newTyreNo, setNewTyreNo] = useState("");
+  const [oldTyreNo, setOldTyreNo] = useState("");
+  const [fittingDate, setFittingDate] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedVehicle, setSelectedVehicle] = useState("");
+
+  // Fetch tyres
+  const { data: tyres = [], isLoading: isLoadingTyres } = useQuery<Tyre[]>({
+    queryKey: ["/api/tyres"],
+  });
+
+  // Fetch vehicles
+  const { data: vehicles = [] } = useQuery<Vehicle[]>({
+    queryKey: ["/api/vehicles"],
+  });
+
+  // Fetch categories
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
+  });
+
+  // Create tyre mutation
+  const createTyreMutation = useMutation({
+    mutationFn: async (data: {
+      newTyreNo: string;
+      oldTyreNo: string;
+      fittingDate: Date;
+      category: string;
+      vehicleId: string;
+    }) => {
+      return apiRequest("/api/tyres", "POST", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
+      setNewTyreNo("");
+      setOldTyreNo("");
+      setFittingDate("");
+      setSelectedCategory("");
+      setSelectedVehicle("");
+      toast({
+        title: "Tyre Added",
+        description: "Tyre has been added successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add tyre",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete tyre mutation
+  const deleteTyreMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/tyres/${id}`, "DELETE");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
+      setDeleteDialogOpen(false);
+      setTyreToDelete(null);
+      toast({
+        title: "Tyre Deleted",
+        description: "Tyre has been deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to delete tyre",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!newTyreNo || !oldTyreNo || !fittingDate || !selectedCategory || !selectedVehicle) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createTyreMutation.mutate({
+      newTyreNo,
+      oldTyreNo,
+      fittingDate: new Date(fittingDate),
+      category: selectedCategory,
+      vehicleId: selectedVehicle,
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    setTyreToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (tyreToDelete) {
+      deleteTyreMutation.mutate(tyreToDelete);
+    }
+  };
+
+  // Filter tyres based on search query
+  const filteredTyres = tyres.filter((tyre) => {
+    const vehicle = vehicles.find(v => v.id === tyre.vehicleId);
+    const searchLower = searchQuery.toLowerCase();
+    return (
+      tyre.newTyreNo.toLowerCase().includes(searchLower) ||
+      tyre.oldTyreNo.toLowerCase().includes(searchLower) ||
+      tyre.category.toLowerCase().includes(searchLower) ||
+      vehicle?.vehicleId.toLowerCase().includes(searchLower)
+    );
+  });
+
+  // Get vehicles for selected category
+  const categoryVehicles = selectedCategory
+    ? vehicles.filter(v => v.category === selectedCategory)
+    : [];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="bg-gradient-to-br from-primary/5 via-background to-accent/5 border-b shadow-sm">
+        <div className="container mx-auto px-6 py-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold flex items-center gap-3" data-testid="text-page-title">
+                <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
+                  <Hash className="h-6 w-6" />
+                </div>
+                Tyre Management
+              </h1>
+              <p className="text-muted-foreground mt-2 text-sm">
+                Track and manage tyre replacements for your fleet
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="container mx-auto px-6 py-6 space-y-6">
+        {/* Add Tyre Form */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5" />
+              Add New Tyre
+            </CardTitle>
+            <CardDescription>Enter tyre details and fitting information</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="newTyreNo">New Tyre Number *</Label>
+                  <Input
+                    id="newTyreNo"
+                    placeholder="e.g., TYR-2024-001"
+                    value={newTyreNo}
+                    onChange={(e) => setNewTyreNo(e.target.value)}
+                    data-testid="input-new-tyre-no"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="oldTyreNo">Old Tyre Number *</Label>
+                  <Input
+                    id="oldTyreNo"
+                    placeholder="e.g., TYR-2023-045"
+                    value={oldTyreNo}
+                    onChange={(e) => setOldTyreNo(e.target.value)}
+                    data-testid="input-old-tyre-no"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="fittingDate">Fitting Date *</Label>
+                  <Input
+                    id="fittingDate"
+                    type="date"
+                    value={fittingDate}
+                    onChange={(e) => setFittingDate(e.target.value)}
+                    data-testid="input-fitting-date"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="category">Category *</Label>
+                  <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                    <SelectTrigger data-testid="select-category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.name}>
+                          {cat.displayName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="vehicle">Vehicle *</Label>
+                  <Select 
+                    value={selectedVehicle} 
+                    onValueChange={setSelectedVehicle}
+                    disabled={!selectedCategory}
+                  >
+                    <SelectTrigger data-testid="select-vehicle">
+                      <SelectValue placeholder={selectedCategory ? "Select vehicle" : "Select category first"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categoryVehicles.map((vehicle) => (
+                        <SelectItem key={vehicle.id} value={vehicle.id}>
+                          {vehicle.vehicleId}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={createTyreMutation.isPending}
+                data-testid="button-add-tyre"
+                className="w-full md:w-auto"
+              >
+                {createTyreMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Add Tyre
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Search and List */}
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+              <div>
+                <CardTitle>Tyre Records</CardTitle>
+                <CardDescription>
+                  {filteredTyres.length} of {tyres.length} tyres
+                </CardDescription>
+              </div>
+              <div className="relative w-full md:w-80">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search tyres..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                  data-testid="input-search"
+                />
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {isLoadingTyres ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : filteredTyres.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                {searchQuery ? "No tyres match your search" : "No tyres added yet"}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredTyres.map((tyre) => {
+                  const vehicle = vehicles.find(v => v.id === tyre.vehicleId);
+                  const category = categories.find(c => c.name === tyre.category);
+                  
+                  return (
+                    <div
+                      key={tyre.id}
+                      className="flex flex-col md:flex-row md:items-center justify-between p-4 border rounded-lg hover-elevate"
+                      data-testid={`tyre-item-${tyre.id}`}
+                    >
+                      <div className="space-y-2 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-1 text-sm">
+                            <Hash className="h-4 w-4 text-primary" />
+                            <span className="font-mono font-semibold">{tyre.newTyreNo}</span>
+                          </div>
+                          <span className="text-muted-foreground">→</span>
+                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <Hash className="h-4 w-4" />
+                            <span className="font-mono">{tyre.oldTyreNo}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4 flex-wrap text-sm text-muted-foreground">
+                          <div className="flex items-center gap-1">
+                            <Tag className="h-4 w-4" />
+                            <span>{category?.displayName || tyre.category}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Truck className="h-4 w-4" />
+                            <span>{vehicle?.vehicleId || "Unknown Vehicle"}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-4 w-4" />
+                            <span>{format(new Date(tyre.fittingDate), "dd MMM yyyy")}</span>
+                          </div>
+                        </div>
+                      </div>
+                      {isOwner && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(tyre.id)}
+                          data-testid={`button-delete-${tyre.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Tyre</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this tyre record? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover-elevate"
+              data-testid="button-confirm-delete"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

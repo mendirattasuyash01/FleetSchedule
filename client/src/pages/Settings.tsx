@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload, Plus, Trash2, Tag, RotateCcw, Edit, Save, X } from "lucide-react";
 import type { CloudIntegration, Category, CategoryServiceSchedule } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { SiteManagement } from "@/components/SiteManagement";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -463,6 +464,20 @@ export default function Settings() {
         </section>
 
         <Separator />
+
+        {isOwner && (
+          <>
+            <section>
+              <h2 className="text-2xl font-semibold mb-4">Site Management</h2>
+              <p className="text-sm text-muted-foreground mb-6">
+                Manage your organization's sites and locations
+              </p>
+              <SiteManagement />
+            </section>
+
+            <Separator />
+          </>
+        )}
 
         <section>
           <h2 className="text-2xl font-semibold mb-4">Data Management</h2>

@@ -288,9 +288,16 @@ export const insertMaintenanceWithPartsSchema = insertMaintenanceSchema.extend({
 
 export const insertSiteSchema = createInsertSchema(sites).omit({
   id: true,
+  ownerId: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  name: z.string().min(1, "Name is required").max(120, "Name must be 120 characters or less"),
+  code: z.string().min(3, "Code must be at least 3 characters").max(20, "Code must be 20 characters or less").regex(/^[A-Z0-9-_]+$/, "Code must be uppercase letters, numbers, hyphens, or underscores"),
+  address: z.string().max(255, "Address must be 255 characters or less").optional().nullable(),
 });
+
+export const updateSiteSchema = insertSiteSchema.partial();
 
 export const insertUserSiteSchema = createInsertSchema(userSites).omit({
   id: true,

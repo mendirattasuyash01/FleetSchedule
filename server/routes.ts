@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenanceWithPartsSchema, insertMaintenancePartSchema, type SiteScope, type SiteAccessContext } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenanceWithPartsSchema, insertMaintenancePartSchema, insertSiteSchema, updateSiteSchema, type SiteScope, type SiteAccessContext } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
@@ -33,6 +33,8 @@ function buildSiteAccessContext(user: any, siteId?: string): SiteAccessContext {
     defaultSiteId,
   };
 }
+
+const DEFAULT_SITE_ID = "df22753d-785b-4883-bc26-b8337e1ebebd";
 
 // Configure multer for CSV and Excel uploads with security limits
 const upload = multer({
@@ -81,6 +83,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching sites:", error);
       res.status(500).json({ message: "Failed to fetch sites" });
+    }
+  });
+
+  app.post("/api/sites", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertSiteSchema.parse(req.body);
+      const context = buildSiteAccessContext(req.user);
+      
+      const site = await storage.createSite(
+        { ...validatedData, ownerId: userId },
+        context
+      );
+      
+      await storage.createUserSite({ userId, siteId: site.id });
+      
+      res.status(201).json(site);
+    } catch (error: any) {
+      console.error("Error creating site:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create site" });
+    }
+  });
+
+  app.patch("/api/sites/:id", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const siteId = req.params.id;
+      
+      if (siteId === DEFAULT_SITE_ID) {
+        return res.status(403).json({ message: "Cannot edit the default site" });
+      }
+      
+      const existingSite = await storage.getSiteById(siteId);
+      if (!existingSite) {
+        return res.status(404).json({ message: "Site not found" });
+      }
+      
+      if (existingSite.ownerId !== userId) {
+        return res.status(403).json({ message: "You can only edit sites you own" });
+      }
+      
+      const validatedData = updateSiteSchema.parse(req.body);
+      const context = buildSiteAccessContext(req.user, siteId);
+      
+      const updatedSite = await storage.updateSite(siteId, validatedData, context);
+      
+      if (!updatedSite) {
+        return res.status(404).json({ message: "Site not found" });
+      }
+      
+      res.json(updatedSite);
+    } catch (error: any) {
+      console.error("Error updating site:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update site" });
+    }
+  });
+
+  app.delete("/api/sites/:id", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const siteId = req.params.id;
+      
+      if (siteId === DEFAULT_SITE_ID) {
+        return res.status(403).json({ message: "Cannot delete the default site" });
+      }
+      
+      const existingSite = await storage.getSiteById(siteId);
+      if (!existingSite) {
+        return res.status(404).json({ message: "Site not found" });
+      }
+      
+      if (existingSite.ownerId !== userId) {
+        return res.status(403).json({ message: "You can only delete sites you own" });
+      }
+      
+      const context = buildSiteAccessContext(req.user, siteId);
+      const deleted = await storage.deleteSite(siteId, context);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Site not found" });
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting site:", error);
+      res.status(500).json({ message: "Failed to delete site" });
     }
   });
 

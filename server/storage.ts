@@ -52,7 +52,9 @@ export interface IStorage {
   listSites(context: SiteAccessContext & { includeInactive?: boolean }): Promise<Site[]>;
   getSite(id: string, context: SiteAccessContext): Promise<Site | undefined>;
   getSitesForUser(userId: string): Promise<Site[]>;
+  getSiteById(id: string): Promise<Site | undefined>;
   createSite(site: InsertSite, context: SiteAccessContext): Promise<Site>;
+  createUserSite(data: InsertUserSite): Promise<UserSite>;
   updateSite(id: string, data: Partial<InsertSite>, context: SiteAccessContext): Promise<Site | undefined>;
   deleteSite(id: string, context: SiteAccessContext): Promise<boolean>;
   
@@ -230,6 +232,13 @@ export class DatabaseStorage implements IStorage {
       .orderBy(sites.name);
   }
 
+  async getSiteById(id: string): Promise<Site | undefined> {
+    const result = await db.select().from(sites)
+      .where(eq(sites.id, id))
+      .limit(1);
+    return result[0];
+  }
+
   async createSite(site: InsertSite, context: SiteAccessContext): Promise<Site> {
     if (context.role !== "owner") {
       throw new Error("Only owners can create sites");
@@ -276,6 +285,11 @@ export class DatabaseStorage implements IStorage {
     
     const userIds = userSiteRecords.map(r => r.userId);
     return await db.select().from(users).where(inArray(users.id, userIds));
+  }
+
+  async createUserSite(data: InsertUserSite): Promise<UserSite> {
+    const result = await db.insert(userSites).values(data).returning();
+    return result[0];
   }
 
   async addUserToSite(userId: string, siteId: string, context: SiteAccessContext): Promise<UserSite> {

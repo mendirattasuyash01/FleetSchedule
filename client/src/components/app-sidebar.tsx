@@ -33,7 +33,7 @@ export function AppSidebar() {
       <SidebarHeader className="border-b px-6 py-4">
         <div className="flex items-center gap-2">
           <FileText className="h-6 w-6" />
-          <span className="font-bold text-lg">Fleet Manager</span>
+          <span className="font-bold text-lg">SKY Fleet</span>
         </div>
       </SidebarHeader>
       <SidebarContent>

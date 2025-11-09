@@ -423,7 +423,7 @@ export default function Dashboard() {
                 <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
                   <Truck className="h-6 w-6" />
                 </div>
-                Fleet Service Management
+                SKY Fleet Management Service
               </h1>
               <p className="text-muted-foreground mt-2 text-sm">
                 Monitor and manage service schedules for your entire fleet

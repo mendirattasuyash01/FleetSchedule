@@ -21,6 +21,8 @@ import {
   type InsertBattery,
   type Maintenance,
   type InsertMaintenance,
+  type MaintenancePart,
+  type InsertMaintenancePart,
   vehicles,
   serviceRecords,
   serviceHistory,
@@ -30,7 +32,8 @@ import {
   users,
   tyres,
   batteries,
-  maintenance
+  maintenance,
+  maintenanceParts
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray, desc, sql } from "drizzle-orm";
@@ -97,10 +100,11 @@ export interface IStorage {
   // Maintenance operations
   getAllMaintenance(): Promise<Maintenance[]>;
   getMaintenance(id: string): Promise<Maintenance | undefined>;
+  getMaintenanceByVehicleId(vehicleId: string): Promise<Maintenance[]>;
   createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
   updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined>;
   deleteMaintenance(id: string): Promise<boolean>;
-  getMaintenanceCostSummary(): Promise<{
+  getMaintenanceCostSummary(vehicleId?: string): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -114,6 +118,19 @@ export interface IStorage {
       currentHours: number;
     }>;
   }>;
+  getVehicleMaintenanceBreakdown(vehicleId: string): Promise<Array<{
+    id: string;
+    partName: string;
+    price: number;
+    mechanicName: string;
+    maintenanceDate: Date;
+    notes: string | null;
+  }>>;
+  
+  // Maintenance parts operations
+  getMaintenanceParts(maintenanceId: string): Promise<MaintenancePart[]>;
+  createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart>;
+  deleteMaintenancePart(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -444,7 +461,15 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async getMaintenanceCostSummary(): Promise<{
+  async getMaintenanceByVehicleId(vehicleId: string): Promise<Maintenance[]> {
+    return await db
+      .select()
+      .from(maintenance)
+      .where(eq(maintenance.vehicleId, vehicleId))
+      .orderBy(desc(maintenance.maintenanceDate));
+  }
+
+  async getMaintenanceCostSummary(vehicleId?: string): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -458,7 +483,7 @@ export class DatabaseStorage implements IStorage {
       currentHours: number;
     }>;
   }> {
-    const costsByVehicle = await db
+    let query = db
       .select({
         vehicleId: vehicles.vehicleId,
         category: vehicles.category,
@@ -470,7 +495,14 @@ export class DatabaseStorage implements IStorage {
       .from(vehicles)
       .leftJoin(maintenance, eq(vehicles.id, maintenance.vehicleId))
       .groupBy(vehicles.id, vehicles.vehicleId, vehicles.category, vehicles.currentHours)
-      .orderBy(sql`SUM(${maintenance.price}::numeric) DESC NULLS LAST`);
+      .orderBy(sql`SUM(${maintenance.price}::numeric) DESC NULLS LAST`)
+      .$dynamic();
+
+    if (vehicleId) {
+      query = query.where(eq(vehicles.id, vehicleId));
+    }
+
+    const costsByVehicle = await query;
 
     const totalCost = costsByVehicle.reduce((sum, v) => sum + Number(v.totalCost), 0);
     const vehiclesWithMaintenance = costsByVehicle.filter(v => Number(v.recordCount) > 0);
@@ -492,6 +524,47 @@ export class DatabaseStorage implements IStorage {
         currentHours: v.currentHours,
       })),
     };
+  }
+
+  async getVehicleMaintenanceBreakdown(vehicleId: string): Promise<Array<{
+    id: string;
+    partName: string;
+    price: number;
+    mechanicName: string;
+    maintenanceDate: Date;
+    notes: string | null;
+  }>> {
+    const records = await db
+      .select({
+        id: maintenance.id,
+        partName: maintenance.partName,
+        price: maintenance.price,
+        mechanicName: maintenance.mechanicName,
+        maintenanceDate: maintenance.maintenanceDate,
+        notes: maintenance.notes,
+      })
+      .from(maintenance)
+      .where(eq(maintenance.vehicleId, vehicleId))
+      .orderBy(desc(maintenance.maintenanceDate));
+
+    return records.map(r => ({
+      ...r,
+      price: Number(r.price),
+    }));
+  }
+
+  async getMaintenanceParts(maintenanceId: string): Promise<MaintenancePart[]> {
+    return await db.select().from(maintenanceParts).where(eq(maintenanceParts.maintenanceId, maintenanceId));
+  }
+
+  async createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart> {
+    const result = await db.insert(maintenanceParts).values(part).returning();
+    return result[0];
+  }
+
+  async deleteMaintenancePart(id: string): Promise<boolean> {
+    const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
+    return result.length > 0;
   }
 }
 

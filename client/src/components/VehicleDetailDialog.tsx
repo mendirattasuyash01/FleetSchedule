@@ -117,7 +117,7 @@ export default function VehicleDetailDialog({
 
   const serviceDetails: ServiceDetail[] = vehicle.services.map(service => ({
     id: service.id,
-    type: `${service.interval} Hours Service`,
+    type: service.type,
     interval: service.interval,
     lastServiceHours: service.lastServiceHours,
     lastServiceDate: service.lastServiceDate,

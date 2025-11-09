@@ -251,6 +251,21 @@ DRILL-001,drill,800`;
       }
       
       const vehicle = await storage.createVehicle(validatedData);
+      
+      // Get service schedules for this category
+      const schedules = await storage.getCategoryServiceSchedules(validatedData.category);
+      
+      // Create service records based on category schedules
+      for (const schedule of schedules) {
+        await storage.createServiceRecord({
+          vehicleId: vehicle.id,
+          serviceType: schedule.serviceType,
+          interval: schedule.interval,
+          lastServiceHours: 0,
+          lastServiceDate: null,
+        });
+      }
+      
       res.status(201).json(vehicle);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -309,6 +324,40 @@ DRILL-001,drill,800`;
       }
       console.error("Error creating service record:", error);
       res.status(500).json({ message: "Failed to create service record" });
+    }
+  });
+
+  // Update service record
+  app.put("/api/service-records/:id", async (req, res) => {
+    try {
+      const updateSchema = z.object({
+        lastServiceHours: z.coerce.number().min(0, "Hours must be non-negative").optional(),
+        lastServiceDate: z.string().datetime().optional().transform(val => val ? new Date(val) : undefined),
+      });
+      
+      const validatedData = updateSchema.parse(req.body);
+      
+      const data: any = {};
+      if (validatedData.lastServiceHours !== undefined) {
+        data.lastServiceHours = validatedData.lastServiceHours;
+      }
+      if (validatedData.lastServiceDate !== undefined) {
+        data.lastServiceDate = validatedData.lastServiceDate;
+      }
+      
+      const record = await storage.updateServiceRecord(req.params.id, data);
+      
+      if (!record) {
+        return res.status(404).json({ message: "Service record not found" });
+      }
+      
+      res.json(record);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid service record data", errors: error.errors });
+      }
+      console.error("Error updating service record:", error);
+      res.status(500).json({ message: "Failed to update service record" });
     }
   });
 
@@ -450,6 +499,29 @@ DRILL-001,drill,800`;
     }
   });
 
+  // Helper function to seed default service schedules for a category
+  async function seedDefaultServiceSchedules(categoryName: string) {
+    const defaultSchedules = [
+      { serviceType: "Oil Service", interval: 500 },
+      { serviceType: "100 Service", interval: 2500 },
+      { serviceType: "200 Service", interval: 3500 },
+      { serviceType: "300 Service", interval: 4500 },
+      { serviceType: "400 Service", interval: 6500 },
+      { serviceType: "500 Service", interval: 7000 },
+      { serviceType: "Filter Service", interval: 2000 },
+      { serviceType: "Gear Oil Service", interval: 5000 },
+      { serviceType: "Hydraulic Oil Service", interval: 5000 },
+    ];
+    
+    for (const schedule of defaultSchedules) {
+      await storage.createCategoryServiceSchedule({
+        categoryName,
+        serviceType: schedule.serviceType,
+        interval: schedule.interval,
+      });
+    }
+  }
+
   // Categories - Get all categories
   app.get("/api/categories", async (req, res) => {
     try {
@@ -468,6 +540,7 @@ DRILL-001,drill,800`;
         
         for (const category of defaultCategories) {
           await storage.createCategory(category);
+          await seedDefaultServiceSchedules(category.name);
         }
         
         allCategories = await storage.getAllCategories();
@@ -513,6 +586,10 @@ DRILL-001,drill,800`;
       }
       
       const category = await storage.createCategory({ name, displayName });
+      
+      // Seed default service schedules for the new category
+      await seedDefaultServiceSchedules(name);
+      
       res.status(201).json(category);
     } catch (error) {
       console.error("Error creating category:", error);

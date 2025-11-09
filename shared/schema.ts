@@ -16,6 +16,7 @@ export const serviceRecords = pgTable("service_records", {
   serviceType: text("service_type").notNull(),
   interval: integer("interval").notNull(),
   lastServiceHours: integer("last_service_hours").notNull().default(0),
+  lastServiceDate: timestamp("last_service_date"),
 });
 
 export const cloudIntegrations = pgTable("cloud_integrations", {
@@ -34,6 +35,13 @@ export const categories = pgTable("categories", {
   name: text("name").notNull().unique(),
   displayName: text("display_name").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const categoryServiceSchedules = pgTable("category_service_schedules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryName: text("category_name").notNull().references(() => categories.name, { onDelete: "cascade" }),
+  serviceType: text("service_type").notNull(),
+  interval: integer("interval").notNull(),
 });
 
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
@@ -62,6 +70,15 @@ export const insertCategorySchema = createInsertSchema(categories).omit({
   createdAt: true,
 });
 
+export const insertCategoryServiceScheduleSchema = createInsertSchema(categoryServiceSchedules).omit({
+  id: true,
+});
+
+export const updateServiceRecordSchema = z.object({
+  lastServiceHours: z.number().min(0).optional(),
+  lastServiceDate: z.date().optional(),
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -71,3 +88,6 @@ export type UpdateCloudIntegration = z.infer<typeof updateCloudIntegrationSchema
 export type CloudIntegration = typeof cloudIntegrations.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type InsertCategory = z.infer<typeof insertCategorySchema>;
+export type CategoryServiceSchedule = typeof categoryServiceSchedules.$inferSelect;
+export type InsertCategoryServiceSchedule = z.infer<typeof insertCategoryServiceScheduleSchema>;
+export type UpdateServiceRecord = z.infer<typeof updateServiceRecordSchema>;

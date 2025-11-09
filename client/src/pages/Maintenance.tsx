@@ -400,13 +400,13 @@ export default function MaintenancePage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="price">Price *</Label>
+                <Label htmlFor="price">Price</Label>
                 <Input
                   id="price"
                   type="text"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder="1500.00"
+                  placeholder="1500.00 (optional)"
                   data-testid="input-price"
                 />
               </div>
@@ -517,7 +517,7 @@ export default function MaintenancePage() {
                           type="text"
                           value={part.price}
                           onChange={(e) => updateAdditionalPart(index, "price", e.target.value)}
-                          placeholder="500.00"
+                          placeholder="500.00 (optional)"
                           data-testid={`input-additional-price-${index}`}
                         />
                       </div>

@@ -1325,11 +1325,22 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       const { additionalParts = [], ...mainData } = parsed.data;
       
-      if (additionalParts.length > 0) {
-        const result = await storage.createMaintenanceWithParts(mainData, additionalParts);
+      // Convert empty price strings to null
+      const processedMainData = {
+        ...mainData,
+        price: mainData.price && mainData.price.trim() !== "" ? mainData.price : null,
+      };
+      
+      const processedParts = additionalParts.map(part => ({
+        ...part,
+        price: part.price && part.price.trim() !== "" ? part.price : null,
+      }));
+      
+      if (processedParts.length > 0) {
+        const result = await storage.createMaintenanceWithParts(processedMainData, processedParts);
         res.status(201).json(result);
       } else {
-        const record = await storage.createMaintenance(mainData);
+        const record = await storage.createMaintenance(processedMainData);
         res.status(201).json({ maintenance: record, parts: [] });
       }
     } catch (error: any) {
@@ -1347,7 +1358,15 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
       }
       
-      const record = await storage.updateMaintenance(id, parsed.data);
+      // Convert empty price strings to null
+      const processedData = {
+        ...parsed.data,
+        ...(parsed.data.price !== undefined && {
+          price: parsed.data.price && parsed.data.price.trim() !== "" ? parsed.data.price : null,
+        }),
+      };
+      
+      const record = await storage.updateMaintenance(id, processedData);
       
       if (!record) {
         return res.status(404).json({ message: "Maintenance record not found" });

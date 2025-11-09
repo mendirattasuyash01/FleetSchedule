@@ -85,6 +85,7 @@ export const tyres = pgTable(
     newTyreNo: text("new_tyre_no").unique(),
     oldTyreNo: text("old_tyre_no").unique(),
     fittingDate: timestamp("fitting_date").notNull(),
+    purchaseDate: timestamp("purchase_date"),
     category: text("category").notNull(),
     vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -99,6 +100,7 @@ export const batteries = pgTable(
     newBatteryNo: text("new_battery_no").unique(),
     oldBatteryNo: text("old_battery_no").unique(),
     fittingDate: timestamp("fitting_date").notNull(),
+    purchaseDate: timestamp("purchase_date"),
     category: text("category").notNull(),
     vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -157,6 +159,7 @@ export const insertTyreSchema = createInsertSchema(tyres).omit({
   createdAt: true,
 }).extend({
   fittingDate: z.coerce.date(),
+  purchaseDate: z.coerce.date().optional(),
   newTyreNo: z.string().optional(),
   oldTyreNo: z.string().optional(),
 }).refine(
@@ -172,6 +175,7 @@ export const insertBatterySchema = createInsertSchema(batteries).omit({
   createdAt: true,
 }).extend({
   fittingDate: z.coerce.date(),
+  purchaseDate: z.coerce.date().optional(),
   newBatteryNo: z.string().optional(),
   oldBatteryNo: z.string().optional(),
 }).refine(

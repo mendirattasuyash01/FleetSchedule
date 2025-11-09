@@ -3,6 +3,17 @@ import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, index, nume
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export type SiteScope = {
+  siteId?: string;
+  includeAll?: boolean;
+};
+
+export type SiteAccessContext = {
+  userId: string;
+  role: "owner" | "user";
+  allowedSiteIds: string[];
+};
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique(),

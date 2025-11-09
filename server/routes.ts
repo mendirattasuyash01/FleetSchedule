@@ -727,6 +727,10 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         errors: [] as string[]
       };
 
+      // Get all vehicles to map vehicleId to database ID
+      const allVehicles = await storage.getAllVehicles();
+      const vehicleIdMap = new Map(allVehicles.map(v => [v.vehicleId, v.id]));
+
       for (const row of data) {
         try {
           if (!row.newTyreNo && !row.oldTyreNo) {
@@ -741,13 +745,21 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
             continue;
           }
 
+          // Convert vehicleId (display ID) to database ID
+          const dbVehicleId = vehicleIdMap.get(row.vehicleId);
+          if (!dbVehicleId) {
+            results.failed++;
+            results.errors.push(`Vehicle not found: ${row.vehicleId}`);
+            continue;
+          }
+
           const tyreData = {
             newTyreNo: row.newTyreNo || undefined,
             oldTyreNo: row.oldTyreNo || undefined,
             fittingDate: new Date(row.fittingDate),
             purchaseDate: row.purchaseDate ? new Date(row.purchaseDate) : undefined,
             category: row.category,
-            vehicleId: row.vehicleId
+            vehicleId: dbVehicleId
           };
 
           await storage.createTyre(tyreData);
@@ -932,6 +944,10 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         errors: [] as string[]
       };
 
+      // Get all vehicles to map vehicleId to database ID
+      const allVehicles = await storage.getAllVehicles();
+      const vehicleIdMap = new Map(allVehicles.map(v => [v.vehicleId, v.id]));
+
       for (const row of data) {
         try {
           if (!row.newBatteryNo && !row.oldBatteryNo) {
@@ -946,13 +962,21 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
             continue;
           }
 
+          // Convert vehicleId (display ID) to database ID
+          const dbVehicleId = vehicleIdMap.get(row.vehicleId);
+          if (!dbVehicleId) {
+            results.failed++;
+            results.errors.push(`Vehicle not found: ${row.vehicleId}`);
+            continue;
+          }
+
           const batteryData = {
             newBatteryNo: row.newBatteryNo || undefined,
             oldBatteryNo: row.oldBatteryNo || undefined,
             fittingDate: new Date(row.fittingDate),
             purchaseDate: row.purchaseDate ? new Date(row.purchaseDate) : undefined,
             category: row.category,
-            vehicleId: row.vehicleId
+            vehicleId: dbVehicleId
           };
 
           await storage.createBattery(batteryData);

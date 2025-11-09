@@ -3,12 +3,46 @@ import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, index, nume
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: text("role").notNull().default("user"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const sites = pgTable("sites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  code: text("code").notNull().unique(),
+  address: text("address"),
+  ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const userSites = pgTable("user_sites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  siteId: varchar("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("IDX_user_sites_user_id").on(table.userId),
+  index("IDX_user_sites_site_id").on(table.siteId),
+]);
+
 export const vehicles = pgTable("vehicles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   vehicleId: text("vehicle_id").notNull().unique(),
   category: text("category").notNull(),
   currentHours: integer("current_hours").notNull().default(0),
-});
+  siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
+}, (table) => [
+  index("IDX_vehicles_site_id").on(table.siteId),
+]);
 
 export const serviceRecords = pgTable("service_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -17,7 +51,10 @@ export const serviceRecords = pgTable("service_records", {
   interval: integer("interval").notNull(),
   lastServiceHours: integer("last_service_hours").notNull().default(0),
   lastServiceDate: timestamp("last_service_date"),
-});
+  siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
+}, (table) => [
+  index("IDX_service_records_site_id").on(table.siteId),
+]);
 
 export const serviceHistory = pgTable("service_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -26,10 +63,12 @@ export const serviceHistory = pgTable("service_history", {
   serviceHours: integer("service_hours").notNull(),
   serviceDate: timestamp("service_date"),
   interval: integer("interval").notNull(),
+  siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => ({
   vehicleServiceIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_vehicle_service ON ${table} (vehicle_id, service_type, service_date DESC NULLS LAST)`,
   serviceDateIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_date ON ${table} (service_date DESC NULLS LAST)`,
+  siteIdx: index("IDX_service_history_site_id").on(table.siteId),
 }));
 
 export const cloudIntegrations = pgTable("cloud_integrations", {
@@ -67,17 +106,6 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
-  firstName: varchar("first_name"),
-  lastName: varchar("last_name"),
-  profileImageUrl: varchar("profile_image_url"),
-  role: text("role").notNull().default("user"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
 export const tyres = pgTable(
   "tyres",
   {
@@ -88,9 +116,13 @@ export const tyres = pgTable(
     purchaseDate: timestamp("purchase_date"),
     category: text("category").notNull(),
     vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("IDX_tyres_fitting_date").on(table.fittingDate)],
+  (table) => [
+    index("IDX_tyres_fitting_date").on(table.fittingDate),
+    index("IDX_tyres_site_id").on(table.siteId),
+  ],
 );
 
 export const batteries = pgTable(
@@ -103,9 +135,13 @@ export const batteries = pgTable(
     purchaseDate: timestamp("purchase_date"),
     category: text("category").notNull(),
     vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("IDX_batteries_fitting_date").on(table.fittingDate)],
+  (table) => [
+    index("IDX_batteries_fitting_date").on(table.fittingDate),
+    index("IDX_batteries_site_id").on(table.siteId),
+  ],
 );
 
 export const maintenance = pgTable(
@@ -119,9 +155,13 @@ export const maintenance = pgTable(
     maintenanceDate: timestamp("maintenance_date").notNull(),
     category: text("category").notNull(),
     notes: text("notes"),
+    siteId: varchar("site_id").references(() => sites.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [index("IDX_maintenance_date").on(table.maintenanceDate)],
+  (table) => [
+    index("IDX_maintenance_date").on(table.maintenanceDate),
+    index("IDX_maintenance_site_id").on(table.siteId),
+  ],
 );
 
 export const maintenanceParts = pgTable(
@@ -234,6 +274,17 @@ export const insertMaintenanceWithPartsSchema = insertMaintenanceSchema.extend({
   additionalParts: z.array(insertMaintenancePartSchema.omit({ maintenanceId: true })).default([]),
 });
 
+export const insertSiteSchema = createInsertSchema(sites).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserSiteSchema = createInsertSchema(userSites).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -259,3 +310,7 @@ export type InsertMaintenance = z.infer<typeof insertMaintenanceSchema>;
 export type InsertMaintenanceWithParts = z.infer<typeof insertMaintenanceWithPartsSchema>;
 export type MaintenancePart = typeof maintenanceParts.$inferSelect;
 export type InsertMaintenancePart = z.infer<typeof insertMaintenancePartSchema>;
+export type Site = typeof sites.$inferSelect;
+export type InsertSite = z.infer<typeof insertSiteSchema>;
+export type UserSite = typeof userSites.$inferSelect;
+export type InsertUserSite = z.infer<typeof insertUserSiteSchema>;

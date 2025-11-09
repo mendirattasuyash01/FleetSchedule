@@ -12,6 +12,7 @@ export type SiteAccessContext = {
   userId: string;
   role: "owner" | "user";
   allowedSiteIds: string[];
+  defaultSiteId: string;
 };
 
 export const users = pgTable("users", {

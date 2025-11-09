@@ -322,8 +322,13 @@ export class DatabaseStorage implements IStorage {
     return vehicle;
   }
 
-  async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
-    const result = await db.insert(vehicles).values(vehicle).returning();
+  async createVehicle(vehicle: InsertVehicle, context: SiteAccessContext): Promise<Vehicle> {
+    const siteId = vehicle.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(vehicles).values({ ...vehicle, siteId }).returning();
     return result[0];
   }
 
@@ -339,9 +344,14 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async createManyVehicles(vehiclesToCreate: InsertVehicle[]): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }> {
+  async createManyVehicles(vehiclesToCreate: InsertVehicle[], context: SiteAccessContext): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }> {
     const created: Vehicle[] = [];
     const errors: Array<{ row: number; vehicleId: string; error: string }> = [];
+    const siteId = context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
 
     for (let i = 0; i < vehiclesToCreate.length; i++) {
       const vehicle = vehiclesToCreate[i];
@@ -356,7 +366,7 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
-        const result = await db.insert(vehicles).values(vehicle).returning();
+        const result = await db.insert(vehicles).values({ ...vehicle, siteId }).returning();
         created.push(result[0]);
       } catch (error) {
         errors.push({
@@ -378,20 +388,29 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async getAllServiceRecords(): Promise<ServiceRecord[]> {
+  async getAllServiceRecords(scope: SiteScope): Promise<ServiceRecord[]> {
+    const siteFilter = this.buildSiteFilter(serviceRecords, scope);
+    if (siteFilter) {
+      return await db.select().from(serviceRecords).where(siteFilter);
+    }
     return await db.select().from(serviceRecords);
   }
 
-  async getServiceRecordsByVehicle(vehicleId: string): Promise<ServiceRecord[]> {
+  async getServiceRecordsByVehicle(vehicleId: string, context: SiteAccessContext): Promise<ServiceRecord[]> {
     return await db.select().from(serviceRecords).where(eq(serviceRecords.vehicleId, vehicleId));
   }
 
-  async createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord> {
-    const result = await db.insert(serviceRecords).values(record).returning();
+  async createServiceRecord(record: InsertServiceRecord, context: SiteAccessContext): Promise<ServiceRecord> {
+    const siteId = record.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(serviceRecords).values({ ...record, siteId }).returning();
     return result[0];
   }
 
-  async updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined> {
+  async updateServiceRecord(id: string, data: UpdateServiceRecord, context: SiteAccessContext): Promise<ServiceRecord | undefined> {
     console.log(`[Storage] Updating service record ${id} with data:`, data);
     
     const currentRecord = await db
@@ -416,7 +435,8 @@ export class DatabaseStorage implements IStorage {
             serviceHours: record.lastServiceHours,
             serviceDate: record.lastServiceDate,
             interval: record.interval,
-          });
+            siteId: record.siteId,
+          }, context);
           console.log(`[Storage] History entry created:`, historyEntry.id);
         } catch (error) {
           console.error(`[Storage] Error creating history:`, error);
@@ -434,16 +454,26 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getServiceHistory(vehicleId: string): Promise<ServiceHistory[]> {
+  async getServiceHistory(vehicleId: string, scope: SiteScope): Promise<ServiceHistory[]> {
+    const siteFilter = this.buildSiteFilter(serviceHistory, scope);
+    const conditions = [eq(serviceHistory.vehicleId, vehicleId)];
+    if (siteFilter) {
+      conditions.push(siteFilter);
+    }
     return await db
       .select()
       .from(serviceHistory)
-      .where(eq(serviceHistory.vehicleId, vehicleId))
+      .where(and(...conditions))
       .orderBy(desc(serviceHistory.createdAt));
   }
 
-  async createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory> {
-    const result = await db.insert(serviceHistory).values(history).returning();
+  async createServiceHistory(history: InsertServiceHistory, context: SiteAccessContext): Promise<ServiceHistory> {
+    const siteId = history.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(serviceHistory).values({ ...history, siteId }).returning();
     return result[0];
   }
 
@@ -560,8 +590,13 @@ export class DatabaseStorage implements IStorage {
     return tyre;
   }
 
-  async createTyre(tyre: InsertTyre): Promise<Tyre> {
-    const result = await db.insert(tyres).values(tyre).returning();
+  async createTyre(tyre: InsertTyre, context: SiteAccessContext): Promise<Tyre> {
+    const siteId = tyre.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(tyres).values({ ...tyre, siteId }).returning();
     return result[0];
   }
 
@@ -603,8 +638,13 @@ export class DatabaseStorage implements IStorage {
     return battery;
   }
 
-  async createBattery(battery: InsertBattery): Promise<Battery> {
-    const result = await db.insert(batteries).values(battery).returning();
+  async createBattery(battery: InsertBattery, context: SiteAccessContext): Promise<Battery> {
+    const siteId = battery.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(batteries).values({ ...battery, siteId }).returning();
     return result[0];
   }
 
@@ -638,23 +678,35 @@ export class DatabaseStorage implements IStorage {
     return siteFilter ? await query.where(siteFilter) : await query;
   }
 
-  async getMaintenance(id: string, context: SiteAccessContext): Promise<Maintenance | undefined> {
-    const result = await db.select().from(maintenance).where(eq(maintenance.id, id));
-    const record = result[0];
-    if (record && record.siteId) {
-      this.assertSiteAccess(context, record.siteId);
+  async getMaintenance(id: string, scope: SiteScope): Promise<Maintenance | undefined> {
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const conditions = [eq(maintenance.id, id)];
+    if (siteFilter) {
+      conditions.push(siteFilter);
     }
-    return record;
-  }
-
-  async createMaintenance(record: InsertMaintenance): Promise<Maintenance> {
-    const result = await db.insert(maintenance).values(record).returning();
+    const result = await db.select().from(maintenance).where(and(...conditions));
     return result[0];
   }
 
-  async createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }> {
+  async createMaintenance(record: InsertMaintenance, context: SiteAccessContext): Promise<Maintenance> {
+    const siteId = record.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(maintenance).values({ ...record, siteId }).returning();
+    return result[0];
+  }
+
+  async createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>, context: SiteAccessContext): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }> {
+    const siteId = mainData.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    
     return await db.transaction(async (tx) => {
-      const maintenanceResult = await tx.insert(maintenance).values(mainData).returning();
+      const maintenanceResult = await tx.insert(maintenance).values({ ...mainData, siteId }).returning();
       const maintenanceRecord = maintenanceResult[0];
 
       let createdParts: MaintenancePart[] = [];
@@ -662,6 +714,7 @@ export class DatabaseStorage implements IStorage {
         const partsToInsert = additionalParts.map(part => ({
           ...part,
           maintenanceId: maintenanceRecord.id,
+          siteId,
         }));
         
         createdParts = await tx.insert(maintenanceParts).values(partsToInsert).returning();
@@ -672,8 +725,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateMaintenance(id: string, record: Partial<InsertMaintenance>, context: SiteAccessContext): Promise<Maintenance | undefined> {
-    const existing = await this.getMaintenance(id, context);
+    const scope = { siteId: context.defaultSiteId, includeAll: context.role === "owner" };
+    const existing = await this.getMaintenance(id, scope);
     if (!existing) return undefined;
+    if (existing.siteId) {
+      this.assertSiteAccess(context, existing.siteId);
+    }
     
     const result = await db
       .update(maintenance)
@@ -684,26 +741,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteMaintenance(id: string, context: SiteAccessContext): Promise<boolean> {
-    const existing = await this.getMaintenance(id, context);
+    const scope = { siteId: context.defaultSiteId, includeAll: context.role === "owner" };
+    const existing = await this.getMaintenance(id, scope);
     if (!existing) return false;
+    if (existing.siteId) {
+      this.assertSiteAccess(context, existing.siteId);
+    }
     
     const result = await db.delete(maintenance).where(eq(maintenance.id, id)).returning();
     return result.length > 0;
   }
 
-  async getMaintenanceByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Maintenance[]> {
-    const vehicle = await db.select().from(vehicles).where(eq(vehicles.id, vehicleId));
-    if (vehicle[0]?.siteId) {
-      this.assertSiteAccess(context, vehicle[0].siteId);
+  async getMaintenanceByVehicleId(vehicleId: string, scope: SiteScope): Promise<Maintenance[]> {
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const conditions = [eq(maintenance.vehicleId, vehicleId)];
+    if (siteFilter) {
+      conditions.push(siteFilter);
     }
     return await db
       .select()
       .from(maintenance)
-      .where(eq(maintenance.vehicleId, vehicleId))
+      .where(and(...conditions))
       .orderBy(desc(maintenance.maintenanceDate));
   }
 
-  async getMaintenanceCostSummary(scope: SiteScope, vehicleId?: string): Promise<{
+  async getMaintenanceCostSummary(vehicleId: string | undefined, scope: SiteScope): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -765,7 +827,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getVehicleMaintenanceBreakdown(vehicleId: string, context: SiteAccessContext): Promise<Array<{
+  async getVehicleMaintenanceBreakdown(vehicleId: string, scope: SiteScope): Promise<Array<{
     id: string;
     partName: string;
     price: number;
@@ -773,6 +835,12 @@ export class DatabaseStorage implements IStorage {
     maintenanceDate: Date;
     notes: string | null;
   }>> {
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const conditions = [eq(maintenance.vehicleId, vehicleId)];
+    if (siteFilter) {
+      conditions.push(siteFilter);
+    }
+    
     const records = await db
       .select({
         id: maintenance.id,
@@ -783,7 +851,7 @@ export class DatabaseStorage implements IStorage {
         notes: maintenance.notes,
       })
       .from(maintenance)
-      .where(eq(maintenance.vehicleId, vehicleId))
+      .where(and(...conditions))
       .orderBy(desc(maintenance.maintenanceDate));
 
     return records.map(r => ({
@@ -792,47 +860,67 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getMaintenanceParts(maintenanceId: string, context: SiteAccessContext): Promise<MaintenancePart[]> {
-    const maintenanceRecord = await this.getMaintenance(maintenanceId, context);
-    return await db.select().from(maintenanceParts).where(eq(maintenanceParts.maintenanceId, maintenanceId));
+  async getMaintenanceParts(maintenanceId: string, scope: SiteScope): Promise<MaintenancePart[]> {
+    const siteFilter = this.buildSiteFilter(maintenanceParts, scope);
+    const conditions = [eq(maintenanceParts.maintenanceId, maintenanceId)];
+    if (siteFilter) {
+      conditions.push(siteFilter);
+    }
+    return await db.select().from(maintenanceParts).where(and(...conditions));
   }
 
-  async createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart> {
-    const result = await db.insert(maintenanceParts).values(part).returning();
+  async createMaintenancePart(part: InsertMaintenancePart, context: SiteAccessContext): Promise<MaintenancePart> {
+    const siteId = part.siteId || context.defaultSiteId;
+    if (!siteId) {
+      throw new Error("Site ID is required");
+    }
+    this.assertSiteAccess(context, siteId);
+    const result = await db.insert(maintenanceParts).values({ ...part, siteId }).returning();
     return result[0];
   }
 
   async deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean> {
     const part = await db.select().from(maintenanceParts).where(eq(maintenanceParts.id, id));
-    if (part[0]) {
-      await this.getMaintenanceParts(part[0].maintenanceId, context);
+    if (part[0]?.siteId) {
+      this.assertSiteAccess(context, part[0].siteId);
     }
     const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
     return result.length > 0;
   }
 
-  async getMaintenanceTimeSeries(scope: SiteScope, days: number): Promise<Array<{ date: string; cost: number }>> {
+  async getMaintenanceTimeSeries(days: number, scope: SiteScope): Promise<Array<{ date: string; cost: number }>> {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
 
     // Get main maintenance records
-    const records = await db
+    const recordsQuery = db
       .select({
         maintenanceDate: maintenance.maintenanceDate,
         price: maintenance.price,
       })
       .from(maintenance)
-      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`);
+      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`)
+      .$dynamic();
+    
+    const records = siteFilter 
+      ? await recordsQuery.where(and(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`, siteFilter))
+      : await recordsQuery;
 
     // Get parts costs by joining with maintenance table to get dates
-    const parts = await db
+    const partsQuery = db
       .select({
         maintenanceDate: maintenance.maintenanceDate,
         price: maintenanceParts.price,
       })
       .from(maintenanceParts)
       .innerJoin(maintenance, eq(maintenanceParts.maintenanceId, maintenance.id))
-      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`);
+      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`)
+      .$dynamic();
+      
+    const parts = siteFilter
+      ? await partsQuery.where(and(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`, siteFilter))
+      : await partsQuery;
 
     const costByDate = new Map<string, number>();
 
@@ -859,7 +947,8 @@ export class DatabaseStorage implements IStorage {
     recordCount: number;
     vehicleCount: number;
   }>> {
-    const stats = await db
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const query = db
       .select({
         category: maintenance.category,
         totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
@@ -867,7 +956,10 @@ export class DatabaseStorage implements IStorage {
         vehicleCount: sql<number>`COUNT(DISTINCT ${maintenance.vehicleId})`,
       })
       .from(maintenance)
-      .groupBy(maintenance.category);
+      .groupBy(maintenance.category)
+      .$dynamic();
+    
+    const stats = siteFilter ? await query.where(siteFilter) : await query;
 
     return stats.map(s => ({
       category: s.category,
@@ -883,14 +975,18 @@ export class DatabaseStorage implements IStorage {
     recordCount: number;
     avgCostPerRecord: number;
   }>> {
-    const stats = await db
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const query = db
       .select({
         mechanicName: maintenance.mechanicName,
         totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
         recordCount: sql<number>`COUNT(*)`,
       })
       .from(maintenance)
-      .groupBy(maintenance.mechanicName);
+      .groupBy(maintenance.mechanicName)
+      .$dynamic();
+    
+    const stats = siteFilter ? await query.where(siteFilter) : await query;
 
     return stats.map(s => ({
       mechanicName: s.mechanicName,
@@ -905,7 +1001,10 @@ export class DatabaseStorage implements IStorage {
     topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
     recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;
   }> {
-    const topCostVehicles = await db
+    const vehicleFilter = this.buildSiteFilter(vehicles, scope);
+    const maintenanceFilter = this.buildSiteFilter(maintenance, scope);
+    
+    const topVehiclesQuery = db
       .select({
         vehicleId: vehicles.vehicleId,
         category: vehicles.category,
@@ -916,9 +1015,14 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(maintenance, eq(vehicles.id, maintenance.vehicleId))
       .groupBy(vehicles.id, vehicles.vehicleId, vehicles.category)
       .orderBy(sql`COALESCE(SUM(${maintenance.price}), 0) DESC`)
-      .limit(5);
+      .limit(5)
+      .$dynamic();
+    
+    const topCostVehicles = vehicleFilter 
+      ? await topVehiclesQuery.where(vehicleFilter) 
+      : await topVehiclesQuery;
 
-    const topCostCategories = await db
+    const topCategoriesQuery = db
       .select({
         category: maintenance.category,
         totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
@@ -927,12 +1031,17 @@ export class DatabaseStorage implements IStorage {
       .from(maintenance)
       .groupBy(maintenance.category)
       .orderBy(sql`COALESCE(SUM(${maintenance.price}), 0) DESC`)
-      .limit(5);
+      .limit(5)
+      .$dynamic();
+    
+    const topCostCategories = maintenanceFilter
+      ? await topCategoriesQuery.where(maintenanceFilter)
+      : await topCategoriesQuery;
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const recentRecords = await db
+    const recentQuery = db
       .select({
         vehicleId: vehicles.vehicleId,
         partName: maintenance.partName,
@@ -943,7 +1052,12 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(vehicles, eq(maintenance.vehicleId, vehicles.id))
       .where(sql`${maintenance.maintenanceDate} >= ${thirtyDaysAgo}`)
       .orderBy(desc(maintenance.price))
-      .limit(5);
+      .limit(5)
+      .$dynamic();
+    
+    const recentRecords = maintenanceFilter
+      ? await recentQuery.where(and(sql`${maintenance.maintenanceDate} >= ${thirtyDaysAgo}`, maintenanceFilter))
+      : await recentQuery;
 
     return {
       topCostVehicles: topCostVehicles.map(v => ({

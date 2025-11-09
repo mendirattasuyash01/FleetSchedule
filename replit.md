@@ -2,7 +2,7 @@
 
 ## Overview
 
-A fleet management system designed to track and manage service schedules for 500+ vehicles across multiple categories (Loader, Tipper, Drill, Kobelco, JCB, Hyva). The application monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can view vehicle details, update hour meters, and track service history to ensure timely maintenance.
+A fleet management system designed to track and manage service schedules for 500+ vehicles across multiple categories (Loader, Tipper, Drill, Kobelco, JCB, Hyva). The application monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can add/remove vehicles, update hour meters, import/export fleet data via CSV, and track service history to ensure timely maintenance.
 
 ## User Preferences
 
@@ -47,9 +47,13 @@ Preferred communication style: Simple, everyday language.
 - Middleware-based request handling
 
 **API Structure**:
-- `GET /api/vehicles` - Retrieve all vehicles with their service records
+- `GET /api/vehicles` - Retrieve all vehicles with their service records (batched query to prevent N+1)
 - `GET /api/vehicles/:id` - Retrieve single vehicle with details
-- `PUT /api/vehicles/:id/hours` - Update vehicle hour meter
+- `POST /api/vehicles` - Create new vehicle with validation
+- `DELETE /api/vehicles/:id` - Delete vehicle (cascades to service records)
+- `PUT /api/vehicles/:id/hours` - Update vehicle hour meter with Zod validation
+- `POST /api/vehicles/import` - Bulk import vehicles from CSV file (5MB limit, validation)
+- `GET /api/vehicles/export` - Export all vehicles to CSV file
 - `PUT /api/service-records/:id` - Update service record
 
 **Development Server**: Vite middleware mode
@@ -97,6 +101,7 @@ Preferred communication style: Simple, everyday language.
 - tsx for running TypeScript directly in development
 - esbuild for production server bundling
 - Drizzle Kit for database migrations
+- Multer for handling multipart/form-data file uploads (CSV import)
 
 **Form Handling**: 
 - React Hook Form for form state management
@@ -107,3 +112,34 @@ Preferred communication style: Simple, everyday language.
 - Development: `tsx server/index.ts` runs Express with Vite middleware
 - Production: `vite build` creates static assets, `esbuild` bundles server code
 - Database: `drizzle-kit push` syncs schema to database
+
+### Features
+
+**Vehicle Management**:
+- Add new vehicles through dialog form with validation (vehicleId, category, currentHours)
+- Delete vehicles with confirmation dialog (cascades to service records)
+- Real-time updates with cache invalidation and toast notifications
+
+**Data Integration**:
+- **CSV Import**: Upload CSV files to bulk-create vehicles
+  - File format: `vehicleId,category,currentHours`
+  - 5MB file size limit with MIME type validation
+  - Per-row validation with detailed error reporting
+  - Duplicate detection and skipping
+  - Results dialog showing created/skipped/errors count
+- **CSV Export**: Download current vehicle fleet as CSV template
+  - Same format as import for easy data management
+  - Useful for backups and data migration
+
+**Service Tracking**:
+- View detailed service schedules for each vehicle
+- Update vehicle hour meters
+- Visual status indicators (OK, Due Soon, Overdue)
+- Service interval tracking (500, 2500, 3500, 4500, 6500, 7000, 2000, 5000 hours)
+
+**Recent Updates (November 2025)**:
+- Implemented vehicle add/delete functionality
+- Added CSV import/export for fleet data management
+- Fixed N+1 query issue in vehicle fetching (now uses batched queries)
+- Added Zod validation for all mutation endpoints
+- Enhanced error handling with proper user feedback

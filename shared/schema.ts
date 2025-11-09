@@ -78,6 +78,26 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const tyres = pgTable("tyres", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  newTyreNo: text("new_tyre_no").notNull().unique(),
+  oldTyreNo: text("old_tyre_no").notNull().unique(),
+  fittingDate: timestamp("fitting_date").notNull(),
+  category: text("category").notNull(),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const batteries = pgTable("batteries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  newBatteryNo: text("new_battery_no").notNull().unique(),
+  oldBatteryNo: text("old_battery_no").notNull().unique(),
+  fittingDate: timestamp("fitting_date").notNull(),
+  category: text("category").notNull(),
+  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
 });
@@ -124,6 +144,16 @@ export const insertUserSchema = createInsertSchema(users).omit({
   updatedAt: true,
 });
 
+export const insertTyreSchema = createInsertSchema(tyres).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBatterySchema = createInsertSchema(batteries).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -140,3 +170,7 @@ export type InsertCategoryServiceSchedule = z.infer<typeof insertCategoryService
 export type UpdateServiceRecord = z.infer<typeof updateServiceRecordSchema>;
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type Tyre = typeof tyres.$inferSelect;
+export type InsertTyre = z.infer<typeof insertTyreSchema>;
+export type Battery = typeof batteries.$inferSelect;
+export type InsertBattery = z.infer<typeof insertBatterySchema>;

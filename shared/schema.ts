@@ -147,11 +147,15 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export const insertTyreSchema = createInsertSchema(tyres).omit({
   id: true,
   createdAt: true,
+}).extend({
+  fittingDate: z.coerce.date(),
 });
 
 export const insertBatterySchema = createInsertSchema(batteries).omit({
   id: true,
   createdAt: true,
+}).extend({
+  fittingDate: z.coerce.date(),
 });
 
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;

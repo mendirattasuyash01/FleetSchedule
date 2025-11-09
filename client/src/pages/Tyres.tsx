@@ -60,7 +60,7 @@ export default function Tyres() {
       category: string;
       vehicleId: string;
     }) => {
-      return apiRequest("/api/tyres", "POST", data);
+      return apiRequest("POST", "/api/tyres", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });
@@ -86,7 +86,7 @@ export default function Tyres() {
   // Delete tyre mutation
   const deleteTyreMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/tyres/${id}`, "DELETE");
+      return apiRequest("DELETE", `/api/tyres/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tyres"] });

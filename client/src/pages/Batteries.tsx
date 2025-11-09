@@ -60,7 +60,7 @@ export default function Batteries() {
       category: string;
       vehicleId: string;
     }) => {
-      return apiRequest("/api/batteries", "POST", data);
+      return apiRequest("POST", "/api/batteries", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });
@@ -86,7 +86,7 @@ export default function Batteries() {
   // Delete battery mutation
   const deleteBatteryMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/batteries/${id}`, "DELETE");
+      return apiRequest("DELETE", `/api/batteries/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/batteries"] });

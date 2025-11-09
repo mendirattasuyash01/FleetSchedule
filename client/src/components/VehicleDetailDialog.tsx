@@ -73,8 +73,9 @@ export default function VehicleDetailDialog({
         lastServiceDate: date ? date.toISOString() : null,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/vehicles"] });
       toast({
         title: "Success",
         description: "Service record updated successfully",

@@ -116,7 +116,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
-  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [vehicleToDelete, setVehicleToDelete] = useState<{ id: string; dbId: string } | null>(null);
@@ -144,6 +144,11 @@ export default function Dashboard() {
   const vehicles = useMemo(() => 
     apiVehicles.map(transformApiVehicle),
     [apiVehicles]
+  );
+
+  const selectedVehicle = useMemo(() => 
+    selectedVehicleId ? vehicles.find(v => v.id === selectedVehicleId) || null : null,
+    [selectedVehicleId, vehicles]
   );
 
   const updateHoursMutation = useMutation({
@@ -284,12 +289,12 @@ export default function Dashboard() {
   }, [vehicles, categories]);
 
   const handleViewDetails = (vehicle: Vehicle) => {
-    setSelectedVehicle(vehicle);
+    setSelectedVehicleId(vehicle.id);
     setDetailDialogOpen(true);
   };
 
   const handleUpdateHours = (vehicle: Vehicle) => {
-    setSelectedVehicle(vehicle);
+    setSelectedVehicleId(vehicle.id);
     setUpdateDialogOpen(true);
   };
 

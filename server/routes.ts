@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema, insertMaintenancePartSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
@@ -1217,7 +1217,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   // Maintenance routes
   app.get("/api/maintenance/stats", isAuthenticated, async (req, res) => {
     try {
-      const stats = await storage.getMaintenanceCostSummary();
+      const { vehicleId } = req.query;
+      const stats = await storage.getMaintenanceCostSummary(vehicleId as string);
       res.json(stats);
     } catch (error) {
       console.error("Error fetching maintenance cost statistics:", error);
@@ -1232,6 +1233,28 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     } catch (error) {
       console.error("Error fetching maintenance records:", error);
       res.status(500).json({ message: "Failed to fetch maintenance records" });
+    }
+  });
+
+  app.get("/api/maintenance/vehicle/:vehicleId", isAuthenticated, async (req, res) => {
+    try {
+      const { vehicleId } = req.params;
+      const records = await storage.getMaintenanceByVehicleId(vehicleId);
+      res.json(records);
+    } catch (error) {
+      console.error("Error fetching vehicle maintenance records:", error);
+      res.status(500).json({ message: "Failed to fetch vehicle maintenance records" });
+    }
+  });
+
+  app.get("/api/maintenance/breakdown/:vehicleId", isAuthenticated, async (req, res) => {
+    try {
+      const { vehicleId } = req.params;
+      const breakdown = await storage.getVehicleMaintenanceBreakdown(vehicleId);
+      res.json(breakdown);
+    } catch (error) {
+      console.error("Error fetching vehicle maintenance breakdown:", error);
+      res.status(500).json({ message: "Failed to fetch vehicle maintenance breakdown" });
     }
   });
 
@@ -1302,6 +1325,51 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     } catch (error) {
       console.error("Error deleting maintenance record:", error);
       res.status(500).json({ message: "Failed to delete maintenance record" });
+    }
+  });
+
+  // Maintenance parts routes
+  app.get("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req, res) => {
+    try {
+      const { maintenanceId } = req.params;
+      const parts = await storage.getMaintenanceParts(maintenanceId);
+      res.json(parts);
+    } catch (error) {
+      console.error("Error fetching maintenance parts:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance parts" });
+    }
+  });
+
+  app.post("/api/maintenance/:maintenanceId/parts", isAuthenticated, async (req, res) => {
+    try {
+      const { maintenanceId } = req.params;
+      const parsed = insertMaintenancePartSchema.safeParse({ ...req.body, maintenanceId });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid part data", errors: parsed.error.errors });
+      }
+      
+      const part = await storage.createMaintenancePart(parsed.data);
+      res.status(201).json(part);
+    } catch (error: any) {
+      console.error("Error creating maintenance part:", error);
+      res.status(500).json({ message: "Failed to create maintenance part" });
+    }
+  });
+
+  app.delete("/api/maintenance/parts/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteMaintenancePart(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Maintenance part not found" });
+      }
+      
+      res.json({ message: "Maintenance part deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting maintenance part:", error);
+      res.status(500).json({ message: "Failed to delete maintenance part" });
     }
   });
 

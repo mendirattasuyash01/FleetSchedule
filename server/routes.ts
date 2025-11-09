@@ -666,6 +666,28 @@ DRILL-001,drill,800`;
     }
   });
 
+  app.get("/api/tyres/stats", isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getTyreStats();
+      const total = stats.recent + stats.medium + stats.old;
+      
+      res.json({
+        recent: stats.recent,
+        medium: stats.medium,
+        old: stats.old,
+        total,
+        ranges: {
+          recent: "Within 1 month",
+          medium: "1-6 months ago",
+          old: "Over 6 months ago"
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching tyre stats:", error);
+      res.status(500).json({ message: "Failed to fetch tyre statistics" });
+    }
+  });
+
   app.post("/api/tyres", isAuthenticated, async (req, res) => {
     try {
       const parsed = insertTyreSchema.safeParse(req.body);
@@ -712,6 +734,28 @@ DRILL-001,drill,800`;
     } catch (error) {
       console.error("Error fetching batteries:", error);
       res.status(500).json({ message: "Failed to fetch batteries" });
+    }
+  });
+
+  app.get("/api/batteries/stats", isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getBatteryStats();
+      const total = stats.recent + stats.medium + stats.old;
+      
+      res.json({
+        recent: stats.recent,
+        medium: stats.medium,
+        old: stats.old,
+        total,
+        ranges: {
+          recent: "Within 1 month",
+          medium: "1-6 months ago",
+          old: "Over 6 months ago"
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching battery stats:", error);
+      res.status(500).json({ message: "Failed to fetch battery statistics" });
     }
   });
 

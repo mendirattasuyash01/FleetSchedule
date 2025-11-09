@@ -6,9 +6,12 @@ import {
   type CloudIntegration,
   type InsertCloudIntegration,
   type UpdateCloudIntegration,
+  type Category,
+  type InsertCategory,
   vehicles,
   serviceRecords,
-  cloudIntegrations
+  cloudIntegrations,
+  categories
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray } from "drizzle-orm";
@@ -35,6 +38,12 @@ export interface IStorage {
   createCloudIntegration(integration: InsertCloudIntegration): Promise<CloudIntegration>;
   updateCloudIntegration(provider: string, data: UpdateCloudIntegration): Promise<CloudIntegration | undefined>;
   deleteCloudIntegration(provider: string): Promise<boolean>;
+  
+  // Category operations
+  getAllCategories(): Promise<Category[]>;
+  getCategory(name: string): Promise<Category | undefined>;
+  createCategory(category: InsertCategory): Promise<Category>;
+  deleteCategory(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -150,6 +159,25 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCloudIntegration(provider: string): Promise<boolean> {
     const result = await db.delete(cloudIntegrations).where(eq(cloudIntegrations.provider, provider)).returning();
+    return result.length > 0;
+  }
+
+  async getAllCategories(): Promise<Category[]> {
+    return await db.select().from(categories);
+  }
+
+  async getCategory(name: string): Promise<Category | undefined> {
+    const result = await db.select().from(categories).where(eq(categories.name, name));
+    return result[0];
+  }
+
+  async createCategory(category: InsertCategory): Promise<Category> {
+    const result = await db.insert(categories).values(category).returning();
+    return result[0];
+  }
+
+  async deleteCategory(id: string): Promise<boolean> {
+    const result = await db.delete(categories).where(eq(categories.id, id)).returning();
     return result.length > 0;
   }
 }

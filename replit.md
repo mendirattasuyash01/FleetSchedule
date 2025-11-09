@@ -171,7 +171,24 @@ Preferred communication style: Simple, everyday language.
 - **Security**: OAuth credentials stored server-side only, never exposed to client
 - **Status Tracking**: Real-time connection status (Connected/Disconnected/Error)
 
+**Service History Tracking**:
+- Complete history of all service events stored in `service_history` table
+- History entries created automatically when updating service records (if previous hours > 0 or date exists)
+- View service history through tabbed interface in Vehicle Detail Dialog
+- History displays: Service Type, Hours, Service Date, Interval, and Recorded timestamp
+- Real-time updates via TanStack Query with automatic cache invalidation
+- History ordered by creation time (most recent first)
+- Note: History only tracks meaningful updates - first-time servicing (0→N hours) doesn't create history to avoid clutter
+
 **Recent Updates (November 2025)**:
+- **Service History System** (November 9, 2025): Implemented complete service history tracking
+  - Created service_history table with nullable serviceDate field
+  - Updated backend storage to automatically create history entries when updating service records
+  - Added GET /api/vehicles/:id/service-history endpoint
+  - Built tabbed UI (Service Schedule / Service History) in VehicleDetailDialog
+  - Fixed service type display to show actual types (Oil Service, Filter Service) instead of generic labels
+  - Improved cache invalidation for real-time UI updates after mutations
+  - Added aria-labels to edit buttons for accessibility and testing
 - **Service Date Tracking**: Added lastServiceDate field to service records
   - Service records now track both hours and dates
   - Service detail table displays last service date and calculates due dates

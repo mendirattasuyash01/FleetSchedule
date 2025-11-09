@@ -15,13 +15,19 @@ import {
   type UpdateServiceRecord,
   type User,
   type UpsertUser,
+  type Tyre,
+  type InsertTyre,
+  type Battery,
+  type InsertBattery,
   vehicles,
   serviceRecords,
   serviceHistory,
   cloudIntegrations,
   categories,
   categoryServiceSchedules,
-  users
+  users,
+  tyres,
+  batteries
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray, desc } from "drizzle-orm";
@@ -68,6 +74,18 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  
+  // Tyre operations
+  getAllTyres(): Promise<Tyre[]>;
+  getTyre(id: string): Promise<Tyre | undefined>;
+  createTyre(tyre: InsertTyre): Promise<Tyre>;
+  deleteTyre(id: string): Promise<boolean>;
+  
+  // Battery operations
+  getAllBatteries(): Promise<Battery[]>;
+  getBattery(id: string): Promise<Battery | undefined>;
+  createBattery(battery: InsertBattery): Promise<Battery>;
+  deleteBattery(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -288,6 +306,44 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async getAllTyres(): Promise<Tyre[]> {
+    return await db.select().from(tyres);
+  }
+
+  async getTyre(id: string): Promise<Tyre | undefined> {
+    const result = await db.select().from(tyres).where(eq(tyres.id, id));
+    return result[0];
+  }
+
+  async createTyre(tyre: InsertTyre): Promise<Tyre> {
+    const result = await db.insert(tyres).values(tyre).returning();
+    return result[0];
+  }
+
+  async deleteTyre(id: string): Promise<boolean> {
+    const result = await db.delete(tyres).where(eq(tyres.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllBatteries(): Promise<Battery[]> {
+    return await db.select().from(batteries);
+  }
+
+  async getBattery(id: string): Promise<Battery | undefined> {
+    const result = await db.select().from(batteries).where(eq(batteries.id, id));
+    return result[0];
+  }
+
+  async createBattery(battery: InsertBattery): Promise<Battery> {
+    const result = await db.insert(batteries).values(battery).returning();
+    return result[0];
+  }
+
+  async deleteBattery(id: string): Promise<boolean> {
+    const result = await db.delete(batteries).where(eq(batteries.id, id)).returning();
+    return result.length > 0;
   }
 }
 

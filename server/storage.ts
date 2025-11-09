@@ -132,6 +132,29 @@ export interface IStorage {
   getMaintenanceParts(maintenanceId: string): Promise<MaintenancePart[]>;
   createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart>;
   deleteMaintenancePart(id: string): Promise<boolean>;
+  
+  // Maintenance analytics operations
+  getMaintenanceTimeSeries(days: number): Promise<Array<{
+    date: string;
+    cost: number;
+  }>>;
+  getMaintenanceCategoryStats(): Promise<Array<{
+    category: string;
+    totalCost: number;
+    recordCount: number;
+    vehicleCount: number;
+  }>>;
+  getMaintenanceMechanicStats(): Promise<Array<{
+    mechanicName: string;
+    totalCost: number;
+    recordCount: number;
+    avgCostPerRecord: number;
+  }>>;
+  getMaintenanceInsights(): Promise<{
+    topCostVehicles: Array<{ vehicleId: string; category: string; totalCost: number; recordCount: number }>;
+    topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
+    recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -585,6 +608,162 @@ export class DatabaseStorage implements IStorage {
   async deleteMaintenancePart(id: string): Promise<boolean> {
     const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getMaintenanceTimeSeries(days: number): Promise<Array<{ date: string; cost: number }>> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+
+    const records = await db
+      .select({
+        maintenanceDate: maintenance.maintenanceDate,
+        price: maintenance.price,
+      })
+      .from(maintenance)
+      .where(sql`${maintenance.maintenanceDate} >= ${cutoffDate}`);
+
+    const parts = await db
+      .select({
+        maintenanceDate: maintenanceParts.maintenanceDate,
+        price: maintenanceParts.price,
+      })
+      .from(maintenanceParts)
+      .where(sql`${maintenanceParts.maintenanceDate} >= ${cutoffDate}`);
+
+    const costByDate = new Map<string, number>();
+
+    for (const record of records) {
+      const dateStr = record.maintenanceDate.toISOString().split('T')[0];
+      costByDate.set(dateStr, (costByDate.get(dateStr) || 0) + Number(record.price));
+    }
+
+    for (const part of parts) {
+      const dateStr = part.maintenanceDate.toISOString().split('T')[0];
+      costByDate.set(dateStr, (costByDate.get(dateStr) || 0) + Number(part.price));
+    }
+
+    const result = Array.from(costByDate.entries())
+      .map(([date, cost]) => ({ date, cost: Number(cost.toFixed(2)) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return result;
+  }
+
+  async getMaintenanceCategoryStats(): Promise<Array<{
+    category: string;
+    totalCost: number;
+    recordCount: number;
+    vehicleCount: number;
+  }>> {
+    const stats = await db
+      .select({
+        category: maintenance.category,
+        totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
+        recordCount: sql<number>`COUNT(*)`,
+        vehicleCount: sql<number>`COUNT(DISTINCT ${maintenance.vehicleId})`,
+      })
+      .from(maintenance)
+      .groupBy(maintenance.category);
+
+    return stats.map(s => ({
+      category: s.category,
+      totalCost: Number(Number(s.totalCost).toFixed(2)),
+      recordCount: Number(s.recordCount),
+      vehicleCount: Number(s.vehicleCount),
+    }));
+  }
+
+  async getMaintenanceMechanicStats(): Promise<Array<{
+    mechanicName: string;
+    totalCost: number;
+    recordCount: number;
+    avgCostPerRecord: number;
+  }>> {
+    const stats = await db
+      .select({
+        mechanicName: maintenance.mechanicName,
+        totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
+        recordCount: sql<number>`COUNT(*)`,
+      })
+      .from(maintenance)
+      .groupBy(maintenance.mechanicName);
+
+    return stats.map(s => ({
+      mechanicName: s.mechanicName,
+      totalCost: Number(Number(s.totalCost).toFixed(2)),
+      recordCount: Number(s.recordCount),
+      avgCostPerRecord: Number((Number(s.totalCost) / Number(s.recordCount)).toFixed(2)),
+    })).sort((a, b) => b.totalCost - a.totalCost);
+  }
+
+  async getMaintenanceInsights(): Promise<{
+    topCostVehicles: Array<{ vehicleId: string; category: string; totalCost: number; recordCount: number }>;
+    topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
+    recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;
+  }> {
+    const topCostVehicles = await db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        category: vehicles.category,
+        totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
+        recordCount: sql<number>`COUNT(${maintenance.id})`,
+      })
+      .from(vehicles)
+      .leftJoin(maintenance, eq(vehicles.id, maintenance.vehicleId))
+      .groupBy(vehicles.id, vehicles.vehicleId, vehicles.category)
+      .orderBy(sql`COALESCE(SUM(${maintenance.price}), 0) DESC`)
+      .limit(5);
+
+    const topCostCategories = await db
+      .select({
+        category: maintenance.category,
+        totalCost: sql<number>`COALESCE(SUM(${maintenance.price}), 0)`,
+        vehicleCount: sql<number>`COUNT(DISTINCT ${maintenance.vehicleId})`,
+      })
+      .from(maintenance)
+      .groupBy(maintenance.category)
+      .orderBy(sql`COALESCE(SUM(${maintenance.price}), 0) DESC`)
+      .limit(5);
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const recentRecords = await db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        partName: maintenance.partName,
+        price: maintenance.price,
+        maintenanceDate: maintenance.maintenanceDate,
+      })
+      .from(maintenance)
+      .leftJoin(vehicles, eq(maintenance.vehicleId, vehicles.id))
+      .where(sql`${maintenance.maintenanceDate} >= ${thirtyDaysAgo}`)
+      .orderBy(desc(maintenance.price))
+      .limit(5);
+
+    return {
+      topCostVehicles: topCostVehicles.map(v => ({
+        vehicleId: v.vehicleId,
+        category: v.category,
+        totalCost: Number(Number(v.totalCost).toFixed(2)),
+        recordCount: Number(v.recordCount),
+      })),
+      topCostCategories: topCostCategories.map(c => ({
+        category: c.category,
+        totalCost: Number(Number(c.totalCost).toFixed(2)),
+        vehicleCount: Number(c.vehicleCount),
+      })),
+      recentHighCostRecords: recentRecords.map(r => {
+        const daysAgo = Math.floor((new Date().getTime() - r.maintenanceDate.getTime()) / (1000 * 60 * 60 * 24));
+        return {
+          vehicleId: r.vehicleId || 'Unknown',
+          partName: r.partName,
+          cost: Number(r.price),
+          date: r.maintenanceDate,
+          daysAgo,
+        };
+      }),
+    };
   }
 }
 

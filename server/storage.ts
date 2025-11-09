@@ -23,6 +23,12 @@ import {
   type InsertMaintenance,
   type MaintenancePart,
   type InsertMaintenancePart,
+  type Site,
+  type InsertSite,
+  type UserSite,
+  type InsertUserSite,
+  type SiteScope,
+  type SiteAccessContext,
   vehicles,
   serviceRecords,
   serviceHistory,
@@ -30,32 +36,49 @@ import {
   categories,
   categoryServiceSchedules,
   users,
+  sites,
+  userSites,
   tyres,
   batteries,
   maintenance,
   maintenanceParts
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, inArray, desc, sql } from "drizzle-orm";
+import { eq, and, inArray, desc, sql, type SQL, type AnyColumn } from "drizzle-orm";
+import type { PgSelect, PgUpdate, PgDelete } from "drizzle-orm/pg-core";
 
 export interface IStorage {
+  // Site operations
+  listSites(context: SiteAccessContext & { includeInactive?: boolean }): Promise<Site[]>;
+  getSite(id: string, context: SiteAccessContext): Promise<Site | undefined>;
+  getSitesForUser(userId: string): Promise<Site[]>;
+  createSite(site: InsertSite, context: SiteAccessContext): Promise<Site>;
+  updateSite(id: string, data: Partial<InsertSite>, context: SiteAccessContext): Promise<Site | undefined>;
+  deleteSite(id: string, context: SiteAccessContext): Promise<boolean>;
+  
+  // User-Site membership operations
+  getUserSites(userId: string, context: SiteAccessContext): Promise<UserSite[]>;
+  getSiteUsers(siteId: string, context: SiteAccessContext): Promise<User[]>;
+  addUserToSite(userId: string, siteId: string, context: SiteAccessContext): Promise<UserSite>;
+  removeUserFromSite(userId: string, siteId: string, context: SiteAccessContext): Promise<boolean>;
+
   // Vehicle operations
-  getAllVehicles(): Promise<Vehicle[]>;
-  getVehicle(id: string): Promise<Vehicle | undefined>;
-  getVehicleByVehicleId(vehicleId: string): Promise<Vehicle | undefined>;
+  getAllVehicles(scope: SiteScope): Promise<Vehicle[]>;
+  getVehicle(id: string, context: SiteAccessContext): Promise<Vehicle | undefined>;
+  getVehicleByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Vehicle | undefined>;
   createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   createManyVehicles(vehicles: InsertVehicle[]): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }>;
-  updateVehicleHours(id: string, currentHours: number): Promise<Vehicle | undefined>;
-  deleteVehicle(id: string): Promise<boolean>;
+  updateVehicleHours(id: string, currentHours: number, context: SiteAccessContext): Promise<Vehicle | undefined>;
+  deleteVehicle(id: string, context: SiteAccessContext): Promise<boolean>;
   
   // Service record operations
-  getAllServiceRecords(): Promise<ServiceRecord[]>;
-  getServiceRecordsByVehicle(vehicleId: string): Promise<ServiceRecord[]>;
+  getAllServiceRecords(scope: SiteScope): Promise<ServiceRecord[]>;
+  getServiceRecordsByVehicle(vehicleId: string, context: SiteAccessContext): Promise<ServiceRecord[]>;
   createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord>;
-  updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined>;
+  updateServiceRecord(id: string, data: UpdateServiceRecord, context: SiteAccessContext): Promise<ServiceRecord | undefined>;
   
   // Service history operations
-  getServiceHistory(vehicleId: string): Promise<ServiceHistory[]>;
+  getServiceHistory(vehicleId: string, context: SiteAccessContext): Promise<ServiceHistory[]>;
   createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory>;
   
   // Cloud integration operations
@@ -84,28 +107,28 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Tyre operations
-  getAllTyres(): Promise<Tyre[]>;
-  getTyre(id: string): Promise<Tyre | undefined>;
+  getAllTyres(scope: SiteScope): Promise<Tyre[]>;
+  getTyre(id: string, context: SiteAccessContext): Promise<Tyre | undefined>;
   createTyre(tyre: InsertTyre): Promise<Tyre>;
-  deleteTyre(id: string): Promise<boolean>;
-  getTyreStats(): Promise<{ recent: number; medium: number; old: number }>;
+  deleteTyre(id: string, context: SiteAccessContext): Promise<boolean>;
+  getTyreStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
   
   // Battery operations
-  getAllBatteries(): Promise<Battery[]>;
-  getBattery(id: string): Promise<Battery | undefined>;
+  getAllBatteries(scope: SiteScope): Promise<Battery[]>;
+  getBattery(id: string, context: SiteAccessContext): Promise<Battery | undefined>;
   createBattery(battery: InsertBattery): Promise<Battery>;
-  deleteBattery(id: string): Promise<boolean>;
-  getBatteryStats(): Promise<{ recent: number; medium: number; old: number }>;
+  deleteBattery(id: string, context: SiteAccessContext): Promise<boolean>;
+  getBatteryStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
   
   // Maintenance operations
-  getAllMaintenance(): Promise<Maintenance[]>;
-  getMaintenance(id: string): Promise<Maintenance | undefined>;
-  getMaintenanceByVehicleId(vehicleId: string): Promise<Maintenance[]>;
+  getAllMaintenance(scope: SiteScope): Promise<Maintenance[]>;
+  getMaintenance(id: string, context: SiteAccessContext): Promise<Maintenance | undefined>;
+  getMaintenanceByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Maintenance[]>;
   createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
   createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }>;
-  updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined>;
-  deleteMaintenance(id: string): Promise<boolean>;
-  getMaintenanceCostSummary(vehicleId?: string): Promise<{
+  updateMaintenance(id: string, record: Partial<InsertMaintenance>, context: SiteAccessContext): Promise<Maintenance | undefined>;
+  deleteMaintenance(id: string, context: SiteAccessContext): Promise<boolean>;
+  getMaintenanceCostSummary(scope: SiteScope, vehicleId?: string): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -119,7 +142,7 @@ export interface IStorage {
       currentHours: number;
     }>;
   }>;
-  getVehicleMaintenanceBreakdown(vehicleId: string): Promise<Array<{
+  getVehicleMaintenanceBreakdown(vehicleId: string, context: SiteAccessContext): Promise<Array<{
     id: string;
     partName: string;
     price: number;
@@ -129,28 +152,28 @@ export interface IStorage {
   }>>;
   
   // Maintenance parts operations
-  getMaintenanceParts(maintenanceId: string): Promise<MaintenancePart[]>;
+  getMaintenanceParts(maintenanceId: string, context: SiteAccessContext): Promise<MaintenancePart[]>;
   createMaintenancePart(part: InsertMaintenancePart): Promise<MaintenancePart>;
-  deleteMaintenancePart(id: string): Promise<boolean>;
+  deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean>;
   
   // Maintenance analytics operations
-  getMaintenanceTimeSeries(days: number): Promise<Array<{
+  getMaintenanceTimeSeries(scope: SiteScope, days: number): Promise<Array<{
     date: string;
     cost: number;
   }>>;
-  getMaintenanceCategoryStats(): Promise<Array<{
+  getMaintenanceCategoryStats(scope: SiteScope): Promise<Array<{
     category: string;
     totalCost: number;
     recordCount: number;
     vehicleCount: number;
   }>>;
-  getMaintenanceMechanicStats(): Promise<Array<{
+  getMaintenanceMechanicStats(scope: SiteScope): Promise<Array<{
     mechanicName: string;
     totalCost: number;
     recordCount: number;
     avgCostPerRecord: number;
   }>>;
-  getMaintenanceInsights(): Promise<{
+  getMaintenanceInsights(scope: SiteScope): Promise<{
     topCostVehicles: Array<{ vehicleId: string; category: string; totalCost: number; recordCount: number }>;
     topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
     recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;
@@ -158,8 +181,128 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  async getAllVehicles(): Promise<Vehicle[]> {
-    return await db.select().from(vehicles);
+  private applySiteScope<T extends PgSelect | PgUpdate<any, any, any> | PgDelete<any, any>>(
+    qb: T,
+    table: { siteId: AnyColumn },
+    scope: SiteScope
+  ): T {
+    if (scope.includeAll) {
+      return qb;
+    }
+    if (scope.siteId) {
+      return qb.where(eq(table.siteId, scope.siteId)) as T;
+    }
+    throw new Error("Site scope must specify either siteId or includeAll");
+  }
+
+  private assertSiteAccess(context: SiteAccessContext, targetSiteId?: string): void {
+    if (context.role === "owner") {
+      return;
+    }
+    if (targetSiteId && !context.allowedSiteIds.includes(targetSiteId)) {
+      throw new Error("Access denied: User does not have permission for this site");
+    }
+  }
+
+  async listSites(context: SiteAccessContext & { includeInactive?: boolean }): Promise<Site[]> {
+    if (context.role === "owner") {
+      return await db.select().from(sites).orderBy(sites.name);
+    }
+    return await db.select().from(sites)
+      .where(inArray(sites.id, context.allowedSiteIds))
+      .orderBy(sites.name);
+  }
+
+  async getSite(id: string, context: SiteAccessContext): Promise<Site | undefined> {
+    this.assertSiteAccess(context, id);
+    const result = await db.select().from(sites).where(eq(sites.id, id));
+    return result[0];
+  }
+
+  async getSitesForUser(userId: string): Promise<Site[]> {
+    const userSiteRecords = await db.select({ siteId: userSites.siteId })
+      .from(userSites)
+      .where(eq(userSites.userId, userId));
+    
+    if (userSiteRecords.length === 0) {
+      return [];
+    }
+    
+    const siteIds = userSiteRecords.map(r => r.siteId);
+    return await db.select().from(sites)
+      .where(inArray(sites.id, siteIds))
+      .orderBy(sites.name);
+  }
+
+  async createSite(site: InsertSite, context: SiteAccessContext): Promise<Site> {
+    if (context.role !== "owner") {
+      throw new Error("Only owners can create sites");
+    }
+    const result = await db.insert(sites).values(site).returning();
+    return result[0];
+  }
+
+  async updateSite(id: string, data: Partial<InsertSite>, context: SiteAccessContext): Promise<Site | undefined> {
+    if (context.role !== "owner") {
+      throw new Error("Only owners can update sites");
+    }
+    const result = await db.update(sites)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(sites.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSite(id: string, context: SiteAccessContext): Promise<boolean> {
+    if (context.role !== "owner") {
+      throw new Error("Only owners can delete sites");
+    }
+    const result = await db.delete(sites).where(eq(sites.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getUserSites(userId: string, context: SiteAccessContext): Promise<UserSite[]> {
+    if (context.role !== "owner" && context.userId !== userId) {
+      throw new Error("Access denied: Cannot view other users' site assignments");
+    }
+    return await db.select().from(userSites).where(eq(userSites.userId, userId));
+  }
+
+  async getSiteUsers(siteId: string, context: SiteAccessContext): Promise<User[]> {
+    this.assertSiteAccess(context, siteId);
+    const userSiteRecords = await db.select({ userId: userSites.userId })
+      .from(userSites)
+      .where(eq(userSites.siteId, siteId));
+    
+    if (userSiteRecords.length === 0) {
+      return [];
+    }
+    
+    const userIds = userSiteRecords.map(r => r.userId);
+    return await db.select().from(users).where(inArray(users.id, userIds));
+  }
+
+  async addUserToSite(userId: string, siteId: string, context: SiteAccessContext): Promise<UserSite> {
+    if (context.role !== "owner") {
+      throw new Error("Only owners can assign users to sites");
+    }
+    const result = await db.insert(userSites).values({ userId, siteId }).returning();
+    return result[0];
+  }
+
+  async removeUserFromSite(userId: string, siteId: string, context: SiteAccessContext): Promise<boolean> {
+    if (context.role !== "owner") {
+      throw new Error("Only owners can remove users from sites");
+    }
+    const result = await db.delete(userSites)
+      .where(and(eq(userSites.userId, userId), eq(userSites.siteId, siteId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllVehicles(scope: SiteScope): Promise<Vehicle[]> {
+    return await db.select().from(vehicles)
+      .let(qb => this.applySiteScope(qb, vehicles, scope));
   }
 
   async getVehicle(id: string): Promise<Vehicle | undefined> {

@@ -1,0 +1,228 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
+import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload } from "lucide-react";
+import type { CloudIntegration } from "@shared/schema";
+
+export default function Settings() {
+  const { toast } = useToast();
+
+  const { data: integrations = [], isLoading } = useQuery<CloudIntegration[]>({
+    queryKey: ["/api/settings/integrations"],
+  });
+
+  const toggleAutoSyncMutation = useMutation({
+    mutationFn: async ({ provider, enabled }: { provider: string; enabled: boolean }) => {
+      return apiRequest("PATCH", `/api/settings/integrations/${provider}`, { autoSyncEnabled: enabled });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/integrations"] });
+      toast({
+        title: "Auto-sync Updated",
+        description: "Your auto-sync preference has been saved",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update auto-sync setting",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: async (provider: string) => {
+      return apiRequest("POST", `/api/settings/integrations/${provider}/sync`);
+    },
+    onSuccess: (_, provider) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/integrations"] });
+      toast({
+        title: "Sync Complete",
+        description: `Successfully synced data with ${provider}`,
+      });
+    },
+    onError: (_, provider) => {
+      toast({
+        title: "Sync Failed",
+        description: `Failed to sync with ${provider}`,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getIntegration = (provider: string) => {
+    return integrations.find(i => i.provider === provider);
+  };
+
+  const renderIntegrationCard = (
+    provider: string,
+    displayName: string,
+    description: string,
+    icon: React.ReactNode
+  ) => {
+    const integration = getIntegration(provider);
+    const isConnected = integration?.status === "connected";
+    const isSyncing = syncMutation.isPending && syncMutation.variables === provider;
+
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              {icon}
+              <div>
+                <CardTitle className="text-lg">{displayName}</CardTitle>
+                <CardDescription className="mt-1">{description}</CardDescription>
+              </div>
+            </div>
+            <Badge variant={isConnected ? "default" : "secondary"} data-testid={`badge-${provider}-status`}>
+              {isConnected ? "Connected" : "Disconnected"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {integration?.lastSyncedAt && (
+            <div className="text-sm text-muted-foreground">
+              Last synced: {new Date(integration.lastSyncedAt).toLocaleString()}
+            </div>
+          )}
+          
+          {integration?.lastSyncStatus && integration.status === "error" && (
+            <div className="text-sm text-destructive">
+              Error: {integration.lastSyncStatus}
+            </div>
+          )}
+
+          {isConnected && (
+            <div className="flex items-center justify-between p-3 bg-muted rounded-md">
+              <Label htmlFor={`auto-sync-${provider}`} className="cursor-pointer">
+                Enable Auto-sync
+              </Label>
+              <Switch
+                id={`auto-sync-${provider}`}
+                checked={integration?.autoSyncEnabled || false}
+                onCheckedChange={(enabled) => toggleAutoSyncMutation.mutate({ provider, enabled })}
+                disabled={toggleAutoSyncMutation.isPending}
+                data-testid={`switch-${provider}-autosync`}
+              />
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            {isConnected ? (
+              <>
+                <Button
+                  variant="default"
+                  size="default"
+                  onClick={() => syncMutation.mutate(provider)}
+                  disabled={isSyncing}
+                  data-testid={`button-${provider}-sync`}
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                  {isSyncing ? "Syncing..." : "Sync Now"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="default"
+                  data-testid={`button-${provider}-disconnect`}
+                >
+                  <Unlink className="h-4 w-4 mr-2" />
+                  Disconnect
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="default"
+                size="default"
+                data-testid={`button-${provider}-connect`}
+              >
+                <LinkIcon className="h-4 w-4 mr-2" />
+                Connect to {displayName}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-6 py-8">
+        <div className="max-w-4xl">
+          <div className="text-lg">Loading settings...</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-6 py-8">
+      <div className="max-w-4xl space-y-8">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-settings-title">Settings</h1>
+          <p className="text-muted-foreground mt-2">
+            Manage your account and cloud storage integrations
+          </p>
+        </div>
+
+        <Separator />
+
+        <section>
+          <h2 className="text-2xl font-semibold mb-4">Cloud Integrations</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            Connect your cloud storage accounts to automatically sync vehicle data. Your data stays secure and is only accessed when you initiate a sync.
+          </p>
+          
+          <div className="space-y-4">
+            {renderIntegrationCard(
+              "google-sheets",
+              "Google Sheets",
+              "Sync your vehicle fleet data to Google Sheets for easy collaboration and reporting",
+              <Cloud className="h-8 w-8 text-green-600" />
+            )}
+            
+            {renderIntegrationCard(
+              "onedrive",
+              "Microsoft OneDrive",
+              "Store and sync your fleet data as Excel files in OneDrive",
+              <Cloud className="h-8 w-8 text-blue-600" />
+            )}
+          </div>
+        </section>
+
+        <Separator />
+
+        <section>
+          <h2 className="text-2xl font-semibold mb-4">Data Management</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            Quick access to import and export your vehicle data
+          </p>
+          
+          <div className="flex gap-3">
+            <Button variant="outline" size="default" asChild>
+              <a href="/" data-testid="button-goto-dashboard">
+                <Download className="h-4 w-4 mr-2" />
+                Export Data
+              </a>
+            </Button>
+            <Button variant="outline" size="default" asChild>
+              <a href="/" data-testid="button-goto-import">
+                <Upload className="h-4 w-4 mr-2" />
+                Import Data
+              </a>
+            </Button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

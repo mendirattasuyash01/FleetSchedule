@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -18,6 +18,17 @@ export const serviceRecords = pgTable("service_records", {
   lastServiceHours: integer("last_service_hours").notNull().default(0),
 });
 
+export const cloudIntegrations = pgTable("cloud_integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  provider: text("provider").notNull().unique(),
+  status: text("status").notNull().default("disconnected"),
+  autoSyncEnabled: boolean("auto_sync_enabled").notNull().default(false),
+  lastSyncedAt: timestamp("last_synced_at"),
+  lastSyncStatus: text("last_sync_status"),
+  connectorId: text("connector_id"),
+  config: text("config"),
+});
+
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
 });
@@ -26,7 +37,23 @@ export const insertServiceRecordSchema = createInsertSchema(serviceRecords).omit
   id: true,
 });
 
+export const insertCloudIntegrationSchema = createInsertSchema(cloudIntegrations).omit({
+  id: true,
+});
+
+export const updateCloudIntegrationSchema = z.object({
+  status: z.enum(["connected", "disconnected", "error"]).optional(),
+  autoSyncEnabled: z.boolean().optional(),
+  lastSyncedAt: z.date().optional(),
+  lastSyncStatus: z.string().optional(),
+  connectorId: z.string().optional(),
+  config: z.string().optional(),
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
 export type ServiceRecord = typeof serviceRecords.$inferSelect;
+export type InsertCloudIntegration = z.infer<typeof insertCloudIntegrationSchema>;
+export type UpdateCloudIntegration = z.infer<typeof updateCloudIntegrationSchema>;
+export type CloudIntegration = typeof cloudIntegrations.$inferSelect;

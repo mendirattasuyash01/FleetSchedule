@@ -78,25 +78,33 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const tyres = pgTable("tyres", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  newTyreNo: text("new_tyre_no").unique(),
-  oldTyreNo: text("old_tyre_no").unique(),
-  fittingDate: timestamp("fitting_date").notNull(),
-  category: text("category").notNull(),
-  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const tyres = pgTable(
+  "tyres",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    newTyreNo: text("new_tyre_no").unique(),
+    oldTyreNo: text("old_tyre_no").unique(),
+    fittingDate: timestamp("fitting_date").notNull(),
+    category: text("category").notNull(),
+    vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_tyres_fitting_date").on(table.fittingDate)],
+);
 
-export const batteries = pgTable("batteries", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  newBatteryNo: text("new_battery_no").unique(),
-  oldBatteryNo: text("old_battery_no").unique(),
-  fittingDate: timestamp("fitting_date").notNull(),
-  category: text("category").notNull(),
-  vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const batteries = pgTable(
+  "batteries",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    newBatteryNo: text("new_battery_no").unique(),
+    oldBatteryNo: text("old_battery_no").unique(),
+    fittingDate: timestamp("fitting_date").notNull(),
+    category: text("category").notNull(),
+    vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_batteries_fitting_date").on(table.fittingDate)],
+);
 
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,

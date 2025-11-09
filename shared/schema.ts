@@ -114,7 +114,7 @@ export const maintenance = pgTable(
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
     vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
     partName: text("part_name").notNull(),
-    price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+    price: numeric("price", { precision: 10, scale: 2 }),
     mechanicName: text("mechanic_name").notNull(),
     maintenanceDate: timestamp("maintenance_date").notNull(),
     category: text("category").notNull(),
@@ -130,7 +130,7 @@ export const maintenanceParts = pgTable(
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
     maintenanceId: varchar("maintenance_id").notNull().references(() => maintenance.id, { onDelete: "cascade" }),
     partName: text("part_name").notNull(),
-    price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+    price: numeric("price", { precision: 10, scale: 2 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("IDX_maintenance_parts_maintenance_id").on(table.maintenanceId)],
@@ -219,7 +219,7 @@ export const insertMaintenanceSchema = createInsertSchema(maintenance).omit({
   createdAt: true,
 }).extend({
   maintenanceDate: z.coerce.date(),
-  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places"),
+  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places").optional().or(z.literal("")),
   notes: z.string().optional(),
 });
 
@@ -227,7 +227,7 @@ export const insertMaintenancePartSchema = createInsertSchema(maintenanceParts).
   id: true,
   createdAt: true,
 }).extend({
-  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places"),
+  price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places").optional().or(z.literal("")),
 });
 
 export const insertMaintenanceWithPartsSchema = insertMaintenanceSchema.extend({

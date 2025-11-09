@@ -44,6 +44,9 @@ export default function MaintenancePage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState("");
   const [notes, setNotes] = useState("");
+  
+  // Additional parts state
+  const [additionalParts, setAdditionalParts] = useState<Array<{partName: string; price: string}>>([]);
 
   // Fetch maintenance records
   const { data: maintenanceRecords = [], isLoading: isLoadingRecords } = useQuery<Maintenance[]>({
@@ -115,16 +118,19 @@ export default function MaintenancePage() {
       category: string;
       vehicleId: string;
       notes?: string;
+      additionalParts?: Array<{ partName: string; price: string }>;
     }) => {
       return apiRequest("POST", "/api/maintenance", data);
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
       resetForm();
+      
+      const totalParts = (data.parts?.length || 0) + 1;
       toast({
         title: "Maintenance Record Added",
-        description: "Maintenance record has been added successfully",
+        description: `Successfully added maintenance record with ${totalParts} part(s)`,
       });
     },
     onError: (error: any) => {
@@ -203,6 +209,21 @@ export default function MaintenancePage() {
     setSelectedCategory("");
     setSelectedVehicle("");
     setNotes("");
+    setAdditionalParts([]);
+  };
+
+  const addAdditionalPart = () => {
+    setAdditionalParts([...additionalParts, { partName: "", price: "" }]);
+  };
+
+  const removeAdditionalPart = (index: number) => {
+    setAdditionalParts(additionalParts.filter((_, i) => i !== index));
+  };
+
+  const updateAdditionalPart = (index: number, field: "partName" | "price", value: string) => {
+    const updated = [...additionalParts];
+    updated[index][field] = value;
+    setAdditionalParts(updated);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -227,6 +248,38 @@ export default function MaintenancePage() {
       return;
     }
 
+    // Validate additional parts
+    for (let i = 0; i < additionalParts.length; i++) {
+      const part = additionalParts[i];
+      if (!part.partName || !part.price) {
+        toast({
+          title: "Validation Error",
+          description: `Please fill in all fields for additional part ${i + 1}`,
+          variant: "destructive",
+        });
+        return;
+      }
+      const partPrice = parseFloat(part.price);
+      if (isNaN(partPrice) || partPrice < 0) {
+        toast({
+          title: "Validation Error",
+          description: `Please enter a valid positive number for price in additional part ${i + 1}`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
+    // Convert additional parts to proper format
+    const formattedAdditionalParts = additionalParts.map(part => ({
+      partName: part.partName,
+      price: parseFloat(part.price).toFixed(2),
+      mechanicName,
+      maintenanceDate: new Date(maintenanceDate),
+      category: selectedCategory,
+      notes: notes || undefined,
+    }));
+
     createMaintenanceMutation.mutate({
       partName,
       price: parsedPrice.toFixed(2),
@@ -235,6 +288,7 @@ export default function MaintenancePage() {
       category: selectedCategory,
       vehicleId: selectedVehicle,
       notes: notes || undefined,
+      additionalParts: formattedAdditionalParts.length > 0 ? formattedAdditionalParts : undefined,
     });
   };
 
@@ -324,14 +378,14 @@ export default function MaintenancePage() {
           <div className="flex items-center gap-2">
             <Label htmlFor="vehicle-filter" className="text-sm">Filter by Vehicle:</Label>
             <Select 
-              value={vehicleFilter} 
-              onValueChange={setVehicleFilter}
+              value={vehicleFilter || "all"} 
+              onValueChange={(value) => setVehicleFilter(value === "all" ? "" : value)}
             >
               <SelectTrigger id="vehicle-filter" className="w-[200px]" data-testid="select-vehicle-filter">
                 <SelectValue placeholder="All Vehicles" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="" data-testid="option-all-vehicles">All Vehicles</SelectItem>
+                <SelectItem value="all" data-testid="option-all-vehicles">All Vehicles</SelectItem>
                 {vehicles.map((vehicle) => (
                   <SelectItem 
                     key={vehicle.id} 
@@ -607,6 +661,65 @@ export default function MaintenancePage() {
               />
             </div>
 
+            {/* Additional Parts Section */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-semibold">Additional Parts (Optional)</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addAdditionalPart}
+                  data-testid="button-add-part"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Part
+                </Button>
+              </div>
+
+              {additionalParts.length > 0 && (
+                <div className="space-y-3 border rounded-lg p-4 bg-muted/20">
+                  {additionalParts.map((part, index) => (
+                    <div key={index} className="flex gap-2 items-end" data-testid={`additional-part-${index}`}>
+                      <div className="flex-1 space-y-2">
+                        <Label htmlFor={`additionalPartName-${index}`}>Part Name</Label>
+                        <Input
+                          id={`additionalPartName-${index}`}
+                          value={part.partName}
+                          onChange={(e) => updateAdditionalPart(index, "partName", e.target.value)}
+                          placeholder="Filter, Belt, etc."
+                          data-testid={`input-additional-part-name-${index}`}
+                        />
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <Label htmlFor={`additionalPrice-${index}`}>Price</Label>
+                        <Input
+                          id={`additionalPrice-${index}`}
+                          type="text"
+                          value={part.price}
+                          onChange={(e) => updateAdditionalPart(index, "price", e.target.value)}
+                          placeholder="500.00"
+                          data-testid={`input-additional-price-${index}`}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeAdditionalPart(index)}
+                        data-testid={`button-remove-part-${index}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                  <p className="text-xs text-muted-foreground">
+                    Additional parts will use the same mechanic, date, and notes as the main part.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <Button
               type="submit"
               disabled={createMaintenanceMutation.isPending}
@@ -620,7 +733,7 @@ export default function MaintenancePage() {
               ) : (
                 <>
                   <Plus className="mr-2 h-4 w-4" />
-                  Add Maintenance Record
+                  Add Maintenance Record {additionalParts.length > 0 && `(${additionalParts.length + 1} parts)`}
                 </>
               )}
             </Button>

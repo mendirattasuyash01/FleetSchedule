@@ -230,6 +230,10 @@ export const insertMaintenancePartSchema = createInsertSchema(maintenanceParts).
   price: z.string().regex(/^\d+(\.\d{1,2})?$/, "Price must be a valid number with up to 2 decimal places"),
 });
 
+export const insertMaintenanceWithPartsSchema = insertMaintenanceSchema.extend({
+  additionalParts: z.array(insertMaintenancePartSchema.omit({ maintenanceId: true })).default([]),
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -252,5 +256,6 @@ export type Battery = typeof batteries.$inferSelect;
 export type InsertBattery = z.infer<typeof insertBatterySchema>;
 export type Maintenance = typeof maintenance.$inferSelect;
 export type InsertMaintenance = z.infer<typeof insertMaintenanceSchema>;
+export type InsertMaintenanceWithParts = z.infer<typeof insertMaintenanceWithPartsSchema>;
 export type MaintenancePart = typeof maintenanceParts.$inferSelect;
 export type InsertMaintenancePart = z.infer<typeof insertMaintenancePartSchema>;

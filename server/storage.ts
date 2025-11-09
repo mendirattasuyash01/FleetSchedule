@@ -102,6 +102,7 @@ export interface IStorage {
   getMaintenance(id: string): Promise<Maintenance | undefined>;
   getMaintenanceByVehicleId(vehicleId: string): Promise<Maintenance[]>;
   createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
+  createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }>;
   updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined>;
   deleteMaintenance(id: string): Promise<boolean>;
   getMaintenanceCostSummary(vehicleId?: string): Promise<{
@@ -445,6 +446,25 @@ export class DatabaseStorage implements IStorage {
   async createMaintenance(record: InsertMaintenance): Promise<Maintenance> {
     const result = await db.insert(maintenance).values(record).returning();
     return result[0];
+  }
+
+  async createMaintenanceWithParts(mainData: InsertMaintenance, additionalParts: Array<Omit<InsertMaintenancePart, 'maintenanceId'>>): Promise<{ maintenance: Maintenance; parts: MaintenancePart[] }> {
+    return await db.transaction(async (tx) => {
+      const maintenanceResult = await tx.insert(maintenance).values(mainData).returning();
+      const maintenanceRecord = maintenanceResult[0];
+
+      let createdParts: MaintenancePart[] = [];
+      if (additionalParts && additionalParts.length > 0) {
+        const partsToInsert = additionalParts.map(part => ({
+          ...part,
+          maintenanceId: maintenanceRecord.id,
+        }));
+        
+        createdParts = await tx.insert(maintenanceParts).values(partsToInsert).returning();
+      }
+
+      return { maintenance: maintenanceRecord, parts: createdParts };
+    });
   }
 
   async updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined> {

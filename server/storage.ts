@@ -3,6 +3,8 @@ import {
   type InsertVehicle,
   type ServiceRecord,
   type InsertServiceRecord,
+  type ServiceHistory,
+  type InsertServiceHistory,
   type CloudIntegration,
   type InsertCloudIntegration,
   type UpdateCloudIntegration,
@@ -13,12 +15,13 @@ import {
   type UpdateServiceRecord,
   vehicles,
   serviceRecords,
+  serviceHistory,
   cloudIntegrations,
   categories,
   categoryServiceSchedules
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Vehicle operations
@@ -35,6 +38,10 @@ export interface IStorage {
   getServiceRecordsByVehicle(vehicleId: string): Promise<ServiceRecord[]>;
   createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord>;
   updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined>;
+  
+  // Service history operations
+  getServiceHistory(vehicleId: string): Promise<ServiceHistory[]>;
+  createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory>;
   
   // Cloud integration operations
   getAllCloudIntegrations(): Promise<CloudIntegration[]>;
@@ -135,11 +142,43 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateServiceRecord(id: string, data: UpdateServiceRecord): Promise<ServiceRecord | undefined> {
+    const currentRecord = await db
+      .select()
+      .from(serviceRecords)
+      .where(eq(serviceRecords.id, id))
+      .limit(1);
+    
+    if (currentRecord.length > 0 && currentRecord[0]) {
+      const record = currentRecord[0];
+      if (record.lastServiceHours > 0 || record.lastServiceDate) {
+        await this.createServiceHistory({
+          vehicleId: record.vehicleId,
+          serviceType: record.serviceType,
+          serviceHours: record.lastServiceHours,
+          serviceDate: record.lastServiceDate,
+          interval: record.interval,
+        });
+      }
+    }
+    
     const result = await db
       .update(serviceRecords)
       .set(data)
       .where(eq(serviceRecords.id, id))
       .returning();
+    return result[0];
+  }
+
+  async getServiceHistory(vehicleId: string): Promise<ServiceHistory[]> {
+    return await db
+      .select()
+      .from(serviceHistory)
+      .where(eq(serviceHistory.vehicleId, vehicleId))
+      .orderBy(desc(serviceHistory.serviceDate));
+  }
+
+  async createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory> {
+    const result = await db.insert(serviceHistory).values(history).returning();
     return result[0];
   }
 

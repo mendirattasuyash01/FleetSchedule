@@ -24,12 +24,12 @@ export const serviceHistory = pgTable("service_history", {
   vehicleId: varchar("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
   serviceType: text("service_type").notNull(),
   serviceHours: integer("service_hours").notNull(),
-  serviceDate: timestamp("service_date").notNull(),
+  serviceDate: timestamp("service_date"),
   interval: integer("interval").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => ({
-  vehicleServiceIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_vehicle_service ON ${table} (vehicle_id, service_type, service_date DESC)`,
-  serviceDateIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_date ON ${table} (service_date DESC)`,
+  vehicleServiceIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_vehicle_service ON ${table} (vehicle_id, service_type, service_date DESC NULLS LAST)`,
+  serviceDateIdx: sql`CREATE INDEX IF NOT EXISTS idx_service_history_date ON ${table} (service_date DESC NULLS LAST)`,
 }));
 
 export const cloudIntegrations = pgTable("cloud_integrations", {

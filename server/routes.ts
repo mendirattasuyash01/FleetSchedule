@@ -5,8 +5,9 @@ import { insertVehicleSchema, insertServiceRecordSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
+import * as XLSX from "xlsx";
 
-// Configure multer for CSV uploads with security limits
+// Configure multer for CSV and Excel uploads with security limits
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -14,11 +15,19 @@ const upload = multer({
     files: 1 // Only allow 1 file
   },
   fileFilter: (req, file, cb) => {
-    // Only accept CSV files
-    if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
+    // Accept CSV and Excel files
+    const allowedMimeTypes = [
+      'text/csv',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ];
+    const allowedExtensions = ['.csv', '.xls', '.xlsx'];
+    const fileExtension = file.originalname.toLowerCase().slice(file.originalname.lastIndexOf('.'));
+    
+    if (allowedMimeTypes.includes(file.mimetype) || allowedExtensions.includes(fileExtension)) {
       cb(null, true);
     } else {
-      cb(new Error('Only CSV files are allowed'));
+      cb(new Error('Only CSV and Excel files (.csv, .xls, .xlsx) are allowed'));
     }
   }
 });
@@ -161,44 +170,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // CSV Import
+  // CSV/Excel Import
   app.post("/api/vehicles/import", upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const csvContent = req.file.buffer.toString('utf-8');
-      const lines = csvContent.split('\n').filter(line => line.trim());
+      let rows: any[] = [];
+      const fileExtension = req.file.originalname.toLowerCase().slice(req.file.originalname.lastIndexOf('.'));
+
+      // Parse Excel files
+      if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+      } 
+      // Parse CSV files
+      else {
+        const csvContent = req.file.buffer.toString('utf-8');
+        const lines = csvContent.split('\n').filter(line => line.trim());
+        rows = lines.map(line => line.split(',').map(v => v.trim()));
+      }
       
-      if (lines.length < 2) {
-        return res.status(400).json({ message: "CSV file must contain header and at least one data row" });
+      if (rows.length < 2) {
+        return res.status(400).json({ message: "File must contain header and at least one data row" });
       }
 
-      const header = lines[0].split(',').map(h => h.trim());
+      const header = rows[0].map((h: any) => String(h).trim());
       const expectedHeaders = ['vehicleId', 'category', 'currentHours'];
       
       if (!expectedHeaders.every(h => header.includes(h))) {
         return res.status(400).json({ 
-          message: "CSV must contain columns: vehicleId, category, currentHours",
+          message: "File must contain columns: vehicleId, category, currentHours",
           expectedHeaders,
           receivedHeaders: header
         });
       }
 
-      const vehiclesToCreate = [];
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',').map(v => v.trim());
-        if (values.length < 3) continue;
+      const vehicleIdIndex = header.indexOf('vehicleId');
+      const categoryIndex = header.indexOf('category');
+      const currentHoursIndex = header.indexOf('currentHours');
 
-        const vehicleIdIndex = header.indexOf('vehicleId');
-        const categoryIndex = header.indexOf('category');
-        const currentHoursIndex = header.indexOf('currentHours');
+      const vehiclesToCreate = [];
+      for (let i = 1; i < rows.length; i++) {
+        const values = rows[i];
+        if (!values || values.length < 3) continue;
 
         vehiclesToCreate.push({
-          vehicleId: values[vehicleIdIndex],
-          category: values[categoryIndex],
-          currentHours: parseInt(values[currentHoursIndex], 10)
+          vehicleId: String(values[vehicleIdIndex]).trim(),
+          category: String(values[categoryIndex]).trim(),
+          currentHours: parseInt(String(values[currentHoursIndex]), 10)
         });
       }
 
@@ -255,6 +278,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting vehicles:", error);
       res.status(500).json({ message: "Failed to export vehicles" });
+    }
+  });
+
+  // Download Template
+  app.get("/api/vehicles/template", async (req, res) => {
+    try {
+      const format = req.query.format || 'csv';
+      
+      if (format === 'excel') {
+        // Create Excel template with sample data
+        const templateData = [
+          ['vehicleId', 'category', 'currentHours'],
+          ['LOADER-001', 'loader', 1500],
+          ['TIPPER-001', 'tipper', 2300],
+          ['DRILL-001', 'drill', 800]
+        ];
+        
+        const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Vehicles');
+        
+        const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.xlsx');
+        res.send(excelBuffer);
+      } else {
+        // Create CSV template with sample data
+        const csv = `vehicleId,category,currentHours
+LOADER-001,loader,1500
+TIPPER-001,tipper,2300
+DRILL-001,drill,800`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.csv');
+        res.send(csv);
+      }
+    } catch (error) {
+      console.error("Error generating template:", error);
+      res.status(500).json({ message: "Failed to generate template" });
     }
   });
 

@@ -19,12 +19,12 @@ Preferred communication style: Simple, everyday language.
 ### Backend
 - **Framework**: Express.js with TypeScript for a RESTful API.
 - **Development Server**: Vite middleware mode for integrated frontend and backend development.
-- **API Endpoints**: CRUD operations for vehicles, service records, and category management, including bulk import/export.
+- **API Endpoints**: CRUD operations for vehicles, service records, tyres, batteries, and category management, including bulk import/export. All tyre/battery routes protected with authentication; delete operations restricted to owners.
 
 ### Data Storage
 - **Database**: PostgreSQL via Neon serverless for scalability and connection pooling.
 - **ORM**: Drizzle ORM for type-safe queries and schema migrations.
-- **Schema Design**: `vehicles`, `service_records`, `categories`, `users`, `sessions`, `category_service_schedules`, and `service_history` tables. One-to-many relationship between vehicles and service records.
+- **Schema Design**: `vehicles`, `service_records`, `categories`, `users`, `sessions`, `category_service_schedules`, `service_history`, `tyres`, and `batteries` tables. One-to-many relationships between vehicles and service records/tyres/batteries. Unique constraints on tyre and battery identification numbers.
 - **Data Access**: Repository pattern (`DatabaseStorage` class) for abstracting database operations.
 
 ### Authentication & Authorization
@@ -37,6 +37,8 @@ Preferred communication style: Simple, everyday language.
 - **Data Integration**: CSV import (bulk vehicle creation with validation and error reporting) and CSV export (download current fleet data).
 - **Service Tracking**: Detailed service schedules, hour meter updates, visual status indicators. Category-specific service schedules define custom service types and intervals. Tracks both service hours and dates.
 - **Service History Tracking**: Automatic logging of service events in a dedicated history table. Viewable via a tabbed interface in the Vehicle Detail Dialog, showing service type, hours, date, interval, and timestamp.
+- **Tyre Management**: Dedicated page for tracking tyre replacements with unique identification numbers. Records new tyre number, old tyre number, fitting date, category, and vehicle association. Includes search functionality across all fields and unique number constraints enforced at database level. Owner-only delete permissions.
+- **Battery Management**: Dedicated page for tracking battery replacements with unique identification numbers. Records new battery number, old battery number, fitting date, category, and vehicle association. Includes search functionality across all fields and unique number constraints enforced at database level. Owner-only delete permissions.
 - **Cloud Storage Integration (Planned/Partial)**: Infrastructure for Google Sheets and OneDrive integration on a Settings page for data syncing. OAuth credentials handled server-side. (Note: Google Sheets integration dismissed, OneDrive available but not set up).
 
 ## External Dependencies

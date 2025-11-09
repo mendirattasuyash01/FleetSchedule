@@ -67,6 +67,157 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // CSV/Excel Import - Must come before /:id route
+  app.post("/api/vehicles/import", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      let rows: any[] = [];
+      const fileExtension = req.file.originalname.toLowerCase().slice(req.file.originalname.lastIndexOf('.'));
+
+      // Parse Excel files
+      if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+      } 
+      // Parse CSV files
+      else {
+        const csvContent = req.file.buffer.toString('utf-8');
+        const lines = csvContent.split('\n').filter(line => line.trim());
+        rows = lines.map(line => line.split(',').map(v => v.trim()));
+      }
+      
+      if (rows.length < 2) {
+        return res.status(400).json({ message: "File must contain header and at least one data row" });
+      }
+
+      const header = rows[0].map((h: any) => String(h).trim());
+      const expectedHeaders = ['vehicleId', 'category', 'currentHours'];
+      
+      if (!expectedHeaders.every(h => header.includes(h))) {
+        return res.status(400).json({ 
+          message: "File must contain columns: vehicleId, category, currentHours",
+          expectedHeaders,
+          receivedHeaders: header
+        });
+      }
+
+      const vehicleIdIndex = header.indexOf('vehicleId');
+      const categoryIndex = header.indexOf('category');
+      const currentHoursIndex = header.indexOf('currentHours');
+
+      const vehiclesToCreate = [];
+      for (let i = 1; i < rows.length; i++) {
+        const values = rows[i];
+        if (!values || values.length < 3) continue;
+
+        vehiclesToCreate.push({
+          vehicleId: String(values[vehicleIdIndex]).trim(),
+          category: String(values[categoryIndex]).trim(),
+          currentHours: parseInt(String(values[currentHoursIndex]), 10)
+        });
+      }
+
+      // Validate all vehicles before inserting
+      const validatedVehicles = [];
+      const validationErrors = [];
+      
+      for (let i = 0; i < vehiclesToCreate.length; i++) {
+        try {
+          const validated = insertVehicleSchema.parse(vehiclesToCreate[i]);
+          validatedVehicles.push(validated);
+        } catch (error) {
+          if (error instanceof z.ZodError) {
+            validationErrors.push({
+              row: i + 2, // +2 for 0-index and header row
+              vehicleId: vehiclesToCreate[i].vehicleId,
+              error: error.errors.map(e => e.message).join(', ')
+            });
+          }
+        }
+      }
+
+      const result = await storage.createManyVehicles(validatedVehicles);
+      
+      res.json({
+        created: result.created.length,
+        duplicatesSkipped: result.errors.filter(e => e.error.includes('already exists')).length,
+        validationErrors: validationErrors.length,
+        errors: [...validationErrors, ...result.errors],
+        totalProcessed: vehiclesToCreate.length
+      });
+    } catch (error) {
+      console.error("Error importing vehicles:", error);
+      res.status(500).json({ message: "Failed to import vehicles" });
+    }
+  });
+
+  // CSV Export - Must come before /:id route
+  app.get("/api/vehicles/export", async (req, res) => {
+    try {
+      const vehicles = await storage.getAllVehicles();
+      
+      // Create CSV content
+      const header = 'vehicleId,category,currentHours\n';
+      const rows = vehicles.map(v => 
+        `${v.vehicleId},${v.category},${v.currentHours}`
+      ).join('\n');
+      
+      const csv = header + rows;
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=vehicles.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting vehicles:", error);
+      res.status(500).json({ message: "Failed to export vehicles" });
+    }
+  });
+
+  // Download Template - Must come before /:id route
+  app.get("/api/vehicles/template", async (req, res) => {
+    try {
+      const format = req.query.format || 'csv';
+      
+      if (format === 'excel') {
+        // Create Excel template with sample data
+        const templateData = [
+          ['vehicleId', 'category', 'currentHours'],
+          ['LOADER-001', 'loader', 1500],
+          ['TIPPER-001', 'tipper', 2300],
+          ['DRILL-001', 'drill', 800]
+        ];
+        
+        const worksheet = XLSX.utils.aoa_to_sheet(templateData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Vehicles');
+        
+        const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.xlsx');
+        res.send(excelBuffer);
+      } else {
+        // Create CSV template with sample data
+        const csv = `vehicleId,category,currentHours
+LOADER-001,loader,1500
+TIPPER-001,tipper,2300
+DRILL-001,drill,800`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.csv');
+        res.send(csv);
+      }
+    } catch (error) {
+      console.error("Error generating template:", error);
+      res.status(500).json({ message: "Failed to generate template" });
+    }
+  });
+
   // Get single vehicle with service records
   app.get("/api/vehicles/:id", async (req, res) => {
     try {
@@ -167,157 +318,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting vehicle:", error);
       res.status(500).json({ message: "Failed to delete vehicle" });
-    }
-  });
-
-  // CSV/Excel Import
-  app.post("/api/vehicles/import", upload.single('file'), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ message: "No file uploaded" });
-      }
-
-      let rows: any[] = [];
-      const fileExtension = req.file.originalname.toLowerCase().slice(req.file.originalname.lastIndexOf('.'));
-
-      // Parse Excel files
-      if (fileExtension === '.xlsx' || fileExtension === '.xls') {
-        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-      } 
-      // Parse CSV files
-      else {
-        const csvContent = req.file.buffer.toString('utf-8');
-        const lines = csvContent.split('\n').filter(line => line.trim());
-        rows = lines.map(line => line.split(',').map(v => v.trim()));
-      }
-      
-      if (rows.length < 2) {
-        return res.status(400).json({ message: "File must contain header and at least one data row" });
-      }
-
-      const header = rows[0].map((h: any) => String(h).trim());
-      const expectedHeaders = ['vehicleId', 'category', 'currentHours'];
-      
-      if (!expectedHeaders.every(h => header.includes(h))) {
-        return res.status(400).json({ 
-          message: "File must contain columns: vehicleId, category, currentHours",
-          expectedHeaders,
-          receivedHeaders: header
-        });
-      }
-
-      const vehicleIdIndex = header.indexOf('vehicleId');
-      const categoryIndex = header.indexOf('category');
-      const currentHoursIndex = header.indexOf('currentHours');
-
-      const vehiclesToCreate = [];
-      for (let i = 1; i < rows.length; i++) {
-        const values = rows[i];
-        if (!values || values.length < 3) continue;
-
-        vehiclesToCreate.push({
-          vehicleId: String(values[vehicleIdIndex]).trim(),
-          category: String(values[categoryIndex]).trim(),
-          currentHours: parseInt(String(values[currentHoursIndex]), 10)
-        });
-      }
-
-      // Validate all vehicles before inserting
-      const validatedVehicles = [];
-      const validationErrors = [];
-      
-      for (let i = 0; i < vehiclesToCreate.length; i++) {
-        try {
-          const validated = insertVehicleSchema.parse(vehiclesToCreate[i]);
-          validatedVehicles.push(validated);
-        } catch (error) {
-          if (error instanceof z.ZodError) {
-            validationErrors.push({
-              row: i + 2, // +2 for 0-index and header row
-              vehicleId: vehiclesToCreate[i].vehicleId,
-              error: error.errors.map(e => e.message).join(', ')
-            });
-          }
-        }
-      }
-
-      const result = await storage.createManyVehicles(validatedVehicles);
-      
-      res.json({
-        created: result.created.length,
-        duplicatesSkipped: result.errors.filter(e => e.error.includes('already exists')).length,
-        validationErrors: validationErrors.length,
-        errors: [...validationErrors, ...result.errors],
-        totalProcessed: vehiclesToCreate.length
-      });
-    } catch (error) {
-      console.error("Error importing vehicles:", error);
-      res.status(500).json({ message: "Failed to import vehicles" });
-    }
-  });
-
-  // CSV Export
-  app.get("/api/vehicles/export", async (req, res) => {
-    try {
-      const vehicles = await storage.getAllVehicles();
-      
-      // Create CSV content
-      const header = 'vehicleId,category,currentHours\n';
-      const rows = vehicles.map(v => 
-        `${v.vehicleId},${v.category},${v.currentHours}`
-      ).join('\n');
-      
-      const csv = header + rows;
-      
-      res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename=vehicles.csv');
-      res.send(csv);
-    } catch (error) {
-      console.error("Error exporting vehicles:", error);
-      res.status(500).json({ message: "Failed to export vehicles" });
-    }
-  });
-
-  // Download Template
-  app.get("/api/vehicles/template", async (req, res) => {
-    try {
-      const format = req.query.format || 'csv';
-      
-      if (format === 'excel') {
-        // Create Excel template with sample data
-        const templateData = [
-          ['vehicleId', 'category', 'currentHours'],
-          ['LOADER-001', 'loader', 1500],
-          ['TIPPER-001', 'tipper', 2300],
-          ['DRILL-001', 'drill', 800]
-        ];
-        
-        const worksheet = XLSX.utils.aoa_to_sheet(templateData);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Vehicles');
-        
-        const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-        
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.xlsx');
-        res.send(excelBuffer);
-      } else {
-        // Create CSV template with sample data
-        const csv = `vehicleId,category,currentHours
-LOADER-001,loader,1500
-TIPPER-001,tipper,2300
-DRILL-001,drill,800`;
-        
-        res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', 'attachment; filename=vehicle-template.csv');
-        res.send(csv);
-      }
-    } catch (error) {
-      console.error("Error generating template:", error);
-      res.status(500).json({ message: "Failed to generate template" });
     }
   });
 

@@ -17,6 +17,7 @@ import { Edit, Clock } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
 
 interface VehicleDetailDialogProps {
@@ -59,6 +60,7 @@ export default function VehicleDetailDialog({
   onUpdateHours 
 }: VehicleDetailDialogProps) {
   const { toast } = useToast();
+  const { isOwner } = useAuth();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<{
     id: string;
@@ -174,19 +176,21 @@ export default function VehicleDetailDialog({
                 {vehicle.currentHours.toLocaleString()}
               </div>
             </div>
-            <div className="flex items-end">
-              <Button 
-                onClick={() => {
-                  onUpdateHours(vehicle);
-                  onOpenChange(false);
-                }}
-                className="w-full"
-                data-testid="button-dialog-update-hours"
-              >
-                <Edit className="h-4 w-4 mr-2" />
-                Update Hours
-              </Button>
-            </div>
+            {isOwner && (
+              <div className="flex items-end">
+                <Button 
+                  onClick={() => {
+                    onUpdateHours(vehicle);
+                    onOpenChange(false);
+                  }}
+                  className="w-full"
+                  data-testid="button-dialog-update-hours"
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  Update Hours
+                </Button>
+              </div>
+            )}
           </div>
 
           <Tabs defaultValue="schedule" className="w-full">
@@ -204,7 +208,7 @@ export default function VehicleDetailDialog({
               <ServiceDetailTable 
                 services={serviceDetails} 
                 currentHours={vehicle.currentHours}
-                onEditService={handleEditService}
+                onEditService={isOwner ? handleEditService : undefined}
               />
             </TabsContent>
             

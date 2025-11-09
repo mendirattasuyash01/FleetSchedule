@@ -1,0 +1,109 @@
+# Vehicle Service Scheduling System
+
+## Overview
+
+A fleet management system designed to track and manage service schedules for 500+ vehicles across multiple categories (Loader, Tipper, Drill, Kobelco, JCB, Hyva). The application monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can view vehicle details, update hour meters, and track service history to ensure timely maintenance.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React with TypeScript using Vite as the build tool
+
+**UI Component Library**: shadcn/ui (Radix UI primitives with Tailwind CSS)
+- Chosen for accessibility, customizability, and Material Design alignment
+- Provides pre-built components (dialogs, cards, tables, badges) that can be styled consistently
+- Enables rapid development while maintaining design system coherence
+
+**Styling System**: Tailwind CSS with custom design tokens
+- CSS variables for theming (colors, spacing, shadows)
+- Custom utility classes for hover/active elevation effects
+- Material Design-inspired spacing primitives (2, 4, 6, 8, 12, 16)
+- Typography: Inter for UI text, Roboto Mono for numerical data
+
+**State Management**: TanStack Query (React Query)
+- Handles server state synchronization
+- Provides caching, background refetching, and optimistic updates
+- Eliminates need for global state management library for server data
+
+**Routing**: Wouter (lightweight routing library)
+- Minimal footprint alternative to React Router
+- Sufficient for single-page dashboard application
+
+**Key Design Decisions**:
+- Information-dense layouts suitable for fleet management (grid-based vehicle cards)
+- Status-at-a-glance using color-coded badges (OK: green, Due Soon: yellow, Overdue: red)
+- Service status calculation based on current hours vs. service intervals with 50-hour warning threshold
+
+### Backend Architecture
+
+**Framework**: Express.js with TypeScript
+- RESTful API design pattern
+- Lightweight and flexible for CRUD operations
+- Middleware-based request handling
+
+**API Structure**:
+- `GET /api/vehicles` - Retrieve all vehicles with their service records
+- `GET /api/vehicles/:id` - Retrieve single vehicle with details
+- `PUT /api/vehicles/:id/hours` - Update vehicle hour meter
+- `PUT /api/service-records/:id` - Update service record
+
+**Development Server**: Vite middleware mode
+- Integrated dev server with HMR (Hot Module Replacement)
+- Single process for frontend and backend during development
+- Production build separates static assets from API server
+
+### Data Storage
+
+**Database**: PostgreSQL via Neon serverless
+- Relational database chosen for structured fleet/service data with foreign key relationships
+- Serverless hosting for auto-scaling and connection pooling
+
+**ORM**: Drizzle ORM
+- Type-safe database queries
+- Schema-first approach with automatic TypeScript type generation
+- Migration system for schema versioning
+
+**Schema Design**:
+- `vehicles` table: stores vehicle ID, category, and current hour meter
+- `service_records` table: tracks service types, intervals, and last service hours
+- One-to-many relationship (one vehicle has many service records)
+- Cascade delete: removing a vehicle deletes all associated service records
+
+**Data Access Pattern**: Repository pattern (DatabaseStorage class)
+- Abstracts database operations behind interface
+- Enables future database migration or testing with mock implementations
+- Centralized query logic for maintainability
+
+### External Dependencies
+
+**Database Service**: Neon PostgreSQL
+- Serverless PostgreSQL hosting
+- Connection via `@neondatabase/serverless` driver
+- Connection string stored in `DATABASE_URL` environment variable
+
+**UI Component Libraries**: 
+- Radix UI primitives (@radix-ui/*) for accessible unstyled components
+- Lucide React for icon system
+- date-fns for date/time formatting
+- embla-carousel-react for carousels (if needed for future features)
+
+**Development Tools**:
+- TypeScript for type safety across frontend and backend
+- tsx for running TypeScript directly in development
+- esbuild for production server bundling
+- Drizzle Kit for database migrations
+
+**Form Handling**: 
+- React Hook Form for form state management
+- Zod for schema validation
+- @hookform/resolvers for integrating Zod with React Hook Form
+
+**Build Process**:
+- Development: `tsx server/index.ts` runs Express with Vite middleware
+- Production: `vite build` creates static assets, `esbuild` bundles server code
+- Database: `drizzle-kit push` syncs schema to database

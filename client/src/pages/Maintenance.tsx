@@ -47,6 +47,24 @@ export default function MaintenancePage() {
     queryKey: ["/api/maintenance"],
   });
 
+  // Fetch maintenance cost statistics
+  const { data: costStats, isLoading: isLoadingStats } = useQuery<{
+    totalCost: number;
+    averageCostPerVehicle: number;
+    vehicleCount: number;
+    recordCount: number;
+    costsByVehicle: Array<{
+      vehicleId: string;
+      category: string;
+      totalCost: number;
+      recordCount: number;
+      lastMaintenanceDate: Date | null;
+      currentHours: number;
+    }>;
+  }>({
+    queryKey: ["/api/maintenance/stats"],
+  });
+
   // Fetch vehicles
   const { data: vehicles = [] } = useQuery<Vehicle[]>({
     queryKey: ["/api/vehicles"],
@@ -72,6 +90,7 @@ export default function MaintenancePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
       resetForm();
       toast({
         title: "Maintenance Record Added",
@@ -104,6 +123,7 @@ export default function MaintenancePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
       setEditDialogOpen(false);
       setEditingRecord(null);
       resetForm();
@@ -128,6 +148,7 @@ export default function MaintenancePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/maintenance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/maintenance/stats"] });
       setDeleteDialogOpen(false);
       setRecordToDelete(null);
       toast({
@@ -264,6 +285,138 @@ export default function MaintenancePage() {
           <h1 className="text-3xl font-bold" data-testid="heading-maintenance">Maintenance Records</h1>
           <p className="text-muted-foreground">Track parts used, prices, and mechanic details for vehicle maintenance</p>
         </div>
+      </div>
+
+      {/* Cost Dashboard */}
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold">Maintenance Cost Overview</h2>
+        
+        {isLoadingStats ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <div className="space-y-2 flex-1">
+                      <div className="h-4 bg-muted rounded w-24" />
+                      <div className="h-6 bg-muted rounded w-32" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : costStats ? (
+          <>
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-primary/10 rounded-lg">
+                      <DollarSign className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total Maintenance Cost</p>
+                      <p className="text-2xl font-bold" data-testid="stat-total-cost">
+                        ₹{costStats.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-primary/10 rounded-lg">
+                      <Wrench className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Average Cost per Vehicle</p>
+                      <p className="text-2xl font-bold" data-testid="stat-avg-cost">
+                        ₹{costStats.averageCostPerVehicle.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-primary/10 rounded-lg">
+                      <Calendar className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total Maintenance Records</p>
+                      <p className="text-2xl font-bold" data-testid="stat-record-count">
+                        {costStats.recordCount}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{costStats.vehicleCount} vehicles serviced</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Cost Breakdown by Vehicle */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Cost Breakdown by Vehicle</CardTitle>
+                <CardDescription>Detailed maintenance costs for each vehicle in the fleet</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Vehicle ID</th>
+                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Category</th>
+                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Total Cost</th>
+                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Records</th>
+                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Hours</th>
+                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Last Service</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {costStats.costsByVehicle
+                        .filter(v => v.recordCount > 0)
+                        .map((vehicle) => (
+                        <tr key={vehicle.vehicleId} className="border-b hover-elevate" data-testid={`vehicle-cost-${vehicle.vehicleId}`}>
+                          <td className="p-3 font-medium">{vehicle.vehicleId}</td>
+                          <td className="p-3">
+                            <span className="px-2 py-1 bg-primary/10 text-primary rounded text-xs">
+                              {vehicle.category}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right font-semibold">
+                            ₹{vehicle.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-right">{vehicle.recordCount}</td>
+                          <td className="p-3 text-right text-muted-foreground">{vehicle.currentHours.toLocaleString()}</td>
+                          <td className="p-3 text-muted-foreground">
+                            {vehicle.lastMaintenanceDate 
+                              ? format(new Date(vehicle.lastMaintenanceDate), 'MMM dd, yyyy')
+                              : 'Never'}
+                          </td>
+                        </tr>
+                      ))}
+                      {costStats.costsByVehicle.filter(v => v.recordCount > 0).length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                            No maintenance records found. Add maintenance records to see cost breakdown.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        ) : null}
       </div>
 
       {/* Search Bar */}

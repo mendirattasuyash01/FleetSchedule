@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Search, Plus, Pencil, Trash2, Calendar, DollarSign, Wrench, User } from "lucide-react";
+import { Loader2, Search, Plus, Pencil, Trash2, Calendar, DollarSign, Wrench, User, TrendingUp, TrendingDown, AlertTriangle, Award, BarChart3 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import {
   AlertDialog,
@@ -21,8 +21,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import type { Maintenance, Vehicle, Category } from "@shared/schema";
 import { format } from "date-fns";
+import { LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import { MaintenanceDashboard } from "./maintenance/components/MaintenanceDashboard";
 
 export default function MaintenancePage() {
   const { toast } = useToast();
@@ -32,7 +36,6 @@ export default function MaintenancePage() {
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<Maintenance | null>(null);
-  const [vehicleFilter, setVehicleFilter] = useState<string>("");
   const [breakdownDialogOpen, setBreakdownDialogOpen] = useState(false);
   const [selectedVehicleForBreakdown, setSelectedVehicleForBreakdown] = useState<string | null>(null);
 
@@ -51,31 +54,6 @@ export default function MaintenancePage() {
   // Fetch maintenance records
   const { data: maintenanceRecords = [], isLoading: isLoadingRecords } = useQuery<Maintenance[]>({
     queryKey: ["/api/maintenance"],
-  });
-
-  // Fetch maintenance cost statistics
-  const { data: costStats, isLoading: isLoadingStats } = useQuery<{
-    totalCost: number;
-    averageCostPerVehicle: number;
-    vehicleCount: number;
-    recordCount: number;
-    costsByVehicle: Array<{
-      vehicleId: string;
-      category: string;
-      totalCost: number;
-      recordCount: number;
-      lastMaintenanceDate: Date | null;
-      currentHours: number;
-    }>;
-  }>({
-    queryKey: vehicleFilter ? ["/api/maintenance/stats", { vehicleId: vehicleFilter }] : ["/api/maintenance/stats"],
-    queryFn: vehicleFilter 
-      ? async () => {
-          const res = await fetch(`/api/maintenance/stats?vehicleId=${vehicleFilter}`);
-          if (!res.ok) throw new Error('Failed to fetch stats');
-          return res.json();
-        }
-      : undefined,
   });
 
   // Fetch vehicles
@@ -371,175 +349,16 @@ export default function MaintenancePage() {
         </div>
       </div>
 
-      {/* Cost Dashboard */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h2 className="text-xl font-semibold">Maintenance Cost Overview</h2>
-          <div className="flex items-center gap-2">
-            <Label htmlFor="vehicle-filter" className="text-sm">Filter by Vehicle:</Label>
-            <Select 
-              value={vehicleFilter || "all"} 
-              onValueChange={(value) => setVehicleFilter(value === "all" ? "" : value)}
-            >
-              <SelectTrigger id="vehicle-filter" className="w-[200px]" data-testid="select-vehicle-filter">
-                <SelectValue placeholder="All Vehicles" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all" data-testid="option-all-vehicles">All Vehicles</SelectItem>
-                {vehicles.map((vehicle) => (
-                  <SelectItem 
-                    key={vehicle.id} 
-                    value={vehicle.id}
-                    data-testid={`option-vehicle-${vehicle.vehicleId}`}
-                  >
-                    {vehicle.vehicleId} ({vehicle.category})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        
-        {isLoadingStats ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <Card key={i}>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <div className="space-y-2 flex-1">
-                      <div className="h-4 bg-muted rounded w-24" />
-                      <div className="h-6 bg-muted rounded w-32" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : costStats ? (
-          <>
-            {/* KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-primary/10 rounded-lg">
-                      <DollarSign className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total Maintenance Cost</p>
-                      <p className="text-2xl font-bold" data-testid="stat-total-cost">
-                        ₹{costStats.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-primary/10 rounded-lg">
-                      <Wrench className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Average Cost per Vehicle</p>
-                      <p className="text-2xl font-bold" data-testid="stat-avg-cost">
-                        ₹{costStats.averageCostPerVehicle.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-primary/10 rounded-lg">
-                      <Calendar className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total Maintenance Records</p>
-                      <p className="text-2xl font-bold" data-testid="stat-record-count">
-                        {costStats.recordCount}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{costStats.vehicleCount} vehicles serviced</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Cost Breakdown by Vehicle */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Cost Breakdown by Vehicle</CardTitle>
-                <CardDescription>Detailed maintenance costs for each vehicle in the fleet</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Vehicle ID</th>
-                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Category</th>
-                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Total Cost</th>
-                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Records</th>
-                        <th className="text-right p-3 text-sm font-medium text-muted-foreground">Hours</th>
-                        <th className="text-left p-3 text-sm font-medium text-muted-foreground">Last Service</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {costStats.costsByVehicle
-                        .filter(v => v.recordCount > 0)
-                        .map((vehicle) => {
-                          const vehicleRecord = vehicles.find(v => v.vehicleId === vehicle.vehicleId);
-                          return (
-                        <tr 
-                          key={vehicle.vehicleId} 
-                          className="border-b hover-elevate cursor-pointer" 
-                          data-testid={`vehicle-cost-${vehicle.vehicleId}`}
-                          onClick={() => {
-                            if (vehicleRecord) {
-                              setSelectedVehicleForBreakdown(vehicleRecord.id);
-                              setBreakdownDialogOpen(true);
-                            }
-                          }}
-                        >
-                          <td className="p-3 font-medium">{vehicle.vehicleId}</td>
-                          <td className="p-3">
-                            <span className="px-2 py-1 bg-primary/10 text-primary rounded text-xs">
-                              {vehicle.category}
-                            </span>
-                          </td>
-                          <td className="p-3 text-right font-semibold">
-                            ₹{vehicle.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-3 text-right">{vehicle.recordCount}</td>
-                          <td className="p-3 text-right text-muted-foreground">{vehicle.currentHours.toLocaleString()}</td>
-                          <td className="p-3 text-muted-foreground">
-                            {vehicle.lastMaintenanceDate 
-                              ? format(new Date(vehicle.lastMaintenanceDate), 'MMM dd, yyyy')
-                              : 'Never'}
-                          </td>
-                        </tr>
-                          );
-                        })}
-                      {costStats.costsByVehicle.filter(v => v.recordCount > 0).length === 0 && (
-                        <tr>
-                          <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                            No maintenance records found. Add maintenance records to see cost breakdown.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-          </>
-        ) : null}
-      </div>
+      {/* Analytics Dashboard */}
+      <MaintenanceDashboard 
+        onVehicleClick={(vehicleId) => {
+          const vehicle = vehicles.find(v => v.vehicleId === vehicleId);
+          if (vehicle) {
+            setSelectedVehicleForBreakdown(vehicle.id);
+            setBreakdownDialogOpen(true);
+          }
+        }}
+      />
 
       {/* Search Bar */}
       <Card>

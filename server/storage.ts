@@ -174,7 +174,7 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(serviceHistory)
       .where(eq(serviceHistory.vehicleId, vehicleId))
-      .orderBy(desc(serviceHistory.serviceDate));
+      .orderBy(desc(serviceHistory.createdAt));
   }
 
   async createServiceHistory(history: InsertServiceHistory): Promise<ServiceHistory> {

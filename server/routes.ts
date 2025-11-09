@@ -1215,6 +1215,16 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
   });
 
   // Maintenance routes
+  app.get("/api/maintenance/stats", isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getMaintenanceCostSummary();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching maintenance cost statistics:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance cost statistics" });
+    }
+  });
+
   app.get("/api/maintenance", isAuthenticated, async (req, res) => {
     try {
       const maintenanceRecords = await storage.getAllMaintenance();

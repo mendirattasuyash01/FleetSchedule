@@ -181,16 +181,12 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  private applySiteScope<T extends PgSelect | PgUpdate<any, any, any> | PgDelete<any, any>>(
-    qb: T,
-    table: { siteId: AnyColumn },
-    scope: SiteScope
-  ): T {
+  private buildSiteFilter(table: { siteId: AnyColumn }, scope: SiteScope): SQL | undefined {
     if (scope.includeAll) {
-      return qb;
+      return undefined;
     }
     if (scope.siteId) {
-      return qb.where(eq(table.siteId, scope.siteId)) as T;
+      return eq(table.siteId, scope.siteId);
     }
     throw new Error("Site scope must specify either siteId or includeAll");
   }
@@ -301,18 +297,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllVehicles(scope: SiteScope): Promise<Vehicle[]> {
-    return await db.select().from(vehicles)
-      .let(qb => this.applySiteScope(qb, vehicles, scope));
+    const siteFilter = this.buildSiteFilter(vehicles, scope);
+    if (siteFilter) {
+      return await db.select().from(vehicles).where(siteFilter);
+    }
+    return await db.select().from(vehicles);
   }
 
-  async getVehicle(id: string): Promise<Vehicle | undefined> {
+  async getVehicle(id: string, context: SiteAccessContext): Promise<Vehicle | undefined> {
     const result = await db.select().from(vehicles).where(eq(vehicles.id, id));
-    return result[0];
+    const vehicle = result[0];
+    if (vehicle && vehicle.siteId) {
+      this.assertSiteAccess(context, vehicle.siteId);
+    }
+    return vehicle;
   }
 
-  async getVehicleByVehicleId(vehicleId: string): Promise<Vehicle | undefined> {
+  async getVehicleByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Vehicle | undefined> {
     const result = await db.select().from(vehicles).where(eq(vehicles.vehicleId, vehicleId));
-    return result[0];
+    const vehicle = result[0];
+    if (vehicle && vehicle.siteId) {
+      this.assertSiteAccess(context, vehicle.siteId);
+    }
+    return vehicle;
   }
 
   async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
@@ -320,7 +327,10 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateVehicleHours(id: string, currentHours: number): Promise<Vehicle | undefined> {
+  async updateVehicleHours(id: string, currentHours: number, context: SiteAccessContext): Promise<Vehicle | undefined> {
+    const vehicle = await this.getVehicle(id, context);
+    if (!vehicle) return undefined;
+    
     const result = await db
       .update(vehicles)
       .set({ currentHours })
@@ -336,9 +346,8 @@ export class DatabaseStorage implements IStorage {
     for (let i = 0; i < vehiclesToCreate.length; i++) {
       const vehicle = vehiclesToCreate[i];
       try {
-        // Check if vehicle already exists
-        const existing = await this.getVehicleByVehicleId(vehicle.vehicleId);
-        if (existing) {
+        const existingVehicles = await db.select().from(vehicles).where(eq(vehicles.vehicleId, vehicle.vehicleId));
+        if (existingVehicles.length > 0) {
           errors.push({
             row: i + 1,
             vehicleId: vehicle.vehicleId,
@@ -361,7 +370,10 @@ export class DatabaseStorage implements IStorage {
     return { created, errors };
   }
 
-  async deleteVehicle(id: string): Promise<boolean> {
+  async deleteVehicle(id: string, context: SiteAccessContext): Promise<boolean> {
+    const vehicle = await this.getVehicle(id, context);
+    if (!vehicle) return false;
+    
     const result = await db.delete(vehicles).where(eq(vehicles.id, id)).returning();
     return result.length > 0;
   }
@@ -534,13 +546,18 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getAllTyres(): Promise<Tyre[]> {
-    return await db.select().from(tyres);
+  async getAllTyres(scope: SiteScope): Promise<Tyre[]> {
+    const siteFilter = this.buildSiteFilter(tyres, scope);
+    return siteFilter ? await db.select().from(tyres).where(siteFilter) : await db.select().from(tyres);
   }
 
-  async getTyre(id: string): Promise<Tyre | undefined> {
+  async getTyre(id: string, context: SiteAccessContext): Promise<Tyre | undefined> {
     const result = await db.select().from(tyres).where(eq(tyres.id, id));
-    return result[0];
+    const tyre = result[0];
+    if (tyre && tyre.siteId) {
+      this.assertSiteAccess(context, tyre.siteId);
+    }
+    return tyre;
   }
 
   async createTyre(tyre: InsertTyre): Promise<Tyre> {
@@ -548,17 +565,22 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async deleteTyre(id: string): Promise<boolean> {
+  async deleteTyre(id: string, context: SiteAccessContext): Promise<boolean> {
+    const tyre = await this.getTyre(id, context);
+    if (!tyre) return false;
     const result = await db.delete(tyres).where(eq(tyres.id, id)).returning();
     return result.length > 0;
   }
 
-  async getTyreStats(): Promise<{ recent: number; medium: number; old: number }> {
-    const result = await db.select({
+  async getTyreStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }> {
+    const siteFilter = this.buildSiteFilter(tyres, scope);
+    const query = db.select({
       recent: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '1 month')`,
       medium: sql<number>`COUNT(*) FILTER (WHERE fitting_date > NOW() - INTERVAL '6 months' AND fitting_date < NOW() - INTERVAL '1 month')`,
       old: sql<number>`COUNT(*) FILTER (WHERE fitting_date <= NOW() - INTERVAL '6 months')`,
     }).from(tyres);
+    
+    const result = siteFilter ? await query.where(siteFilter) : await query;
     
     return {
       recent: Number(result[0]?.recent || 0),
@@ -567,13 +589,18 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAllBatteries(): Promise<Battery[]> {
-    return await db.select().from(batteries);
+  async getAllBatteries(scope: SiteScope): Promise<Battery[]> {
+    const siteFilter = this.buildSiteFilter(batteries, scope);
+    return siteFilter ? await db.select().from(batteries).where(siteFilter) : await db.select().from(batteries);
   }
 
-  async getBattery(id: string): Promise<Battery | undefined> {
+  async getBattery(id: string, context: SiteAccessContext): Promise<Battery | undefined> {
     const result = await db.select().from(batteries).where(eq(batteries.id, id));
-    return result[0];
+    const battery = result[0];
+    if (battery && battery.siteId) {
+      this.assertSiteAccess(context, battery.siteId);
+    }
+    return battery;
   }
 
   async createBattery(battery: InsertBattery): Promise<Battery> {
@@ -581,17 +608,22 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async deleteBattery(id: string): Promise<boolean> {
+  async deleteBattery(id: string, context: SiteAccessContext): Promise<boolean> {
+    const battery = await this.getBattery(id, context);
+    if (!battery) return false;
     const result = await db.delete(batteries).where(eq(batteries.id, id)).returning();
     return result.length > 0;
   }
 
-  async getBatteryStats(): Promise<{ recent: number; medium: number; old: number }> {
-    const result = await db.select({
+  async getBatteryStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }> {
+    const siteFilter = this.buildSiteFilter(batteries, scope);
+    const query = db.select({
       recent: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '1 month')`,
       medium: sql<number>`COUNT(*) FILTER (WHERE fitting_date > NOW() - INTERVAL '6 months' AND fitting_date < NOW() - INTERVAL '1 month')`,
       old: sql<number>`COUNT(*) FILTER (WHERE fitting_date <= NOW() - INTERVAL '6 months')`,
     }).from(batteries);
+    
+    const result = siteFilter ? await query.where(siteFilter) : await query;
     
     return {
       recent: Number(result[0]?.recent || 0),
@@ -600,13 +632,19 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAllMaintenance(): Promise<Maintenance[]> {
-    return await db.select().from(maintenance).orderBy(desc(maintenance.maintenanceDate));
+  async getAllMaintenance(scope: SiteScope): Promise<Maintenance[]> {
+    const siteFilter = this.buildSiteFilter(maintenance, scope);
+    const query = db.select().from(maintenance).orderBy(desc(maintenance.maintenanceDate));
+    return siteFilter ? await query.where(siteFilter) : await query;
   }
 
-  async getMaintenance(id: string): Promise<Maintenance | undefined> {
+  async getMaintenance(id: string, context: SiteAccessContext): Promise<Maintenance | undefined> {
     const result = await db.select().from(maintenance).where(eq(maintenance.id, id));
-    return result[0];
+    const record = result[0];
+    if (record && record.siteId) {
+      this.assertSiteAccess(context, record.siteId);
+    }
+    return record;
   }
 
   async createMaintenance(record: InsertMaintenance): Promise<Maintenance> {
@@ -633,7 +671,10 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined> {
+  async updateMaintenance(id: string, record: Partial<InsertMaintenance>, context: SiteAccessContext): Promise<Maintenance | undefined> {
+    const existing = await this.getMaintenance(id, context);
+    if (!existing) return undefined;
+    
     const result = await db
       .update(maintenance)
       .set(record)
@@ -642,12 +683,19 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async deleteMaintenance(id: string): Promise<boolean> {
+  async deleteMaintenance(id: string, context: SiteAccessContext): Promise<boolean> {
+    const existing = await this.getMaintenance(id, context);
+    if (!existing) return false;
+    
     const result = await db.delete(maintenance).where(eq(maintenance.id, id)).returning();
     return result.length > 0;
   }
 
-  async getMaintenanceByVehicleId(vehicleId: string): Promise<Maintenance[]> {
+  async getMaintenanceByVehicleId(vehicleId: string, context: SiteAccessContext): Promise<Maintenance[]> {
+    const vehicle = await db.select().from(vehicles).where(eq(vehicles.id, vehicleId));
+    if (vehicle[0]?.siteId) {
+      this.assertSiteAccess(context, vehicle[0].siteId);
+    }
     return await db
       .select()
       .from(maintenance)
@@ -655,7 +703,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(maintenance.maintenanceDate));
   }
 
-  async getMaintenanceCostSummary(vehicleId?: string): Promise<{
+  async getMaintenanceCostSummary(scope: SiteScope, vehicleId?: string): Promise<{
     totalCost: number;
     averageCostPerVehicle: number;
     vehicleCount: number;
@@ -683,6 +731,11 @@ export class DatabaseStorage implements IStorage {
       .groupBy(vehicles.id, vehicles.vehicleId, vehicles.category, vehicles.currentHours)
       .orderBy(sql`SUM(${maintenance.price}::numeric) DESC NULLS LAST`)
       .$dynamic();
+
+    const siteFilter = this.buildSiteFilter(vehicles, scope);
+    if (siteFilter) {
+      query = query.where(siteFilter);
+    }
 
     if (vehicleId) {
       query = query.where(eq(vehicles.id, vehicleId));
@@ -712,7 +765,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getVehicleMaintenanceBreakdown(vehicleId: string): Promise<Array<{
+  async getVehicleMaintenanceBreakdown(vehicleId: string, context: SiteAccessContext): Promise<Array<{
     id: string;
     partName: string;
     price: number;
@@ -739,7 +792,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getMaintenanceParts(maintenanceId: string): Promise<MaintenancePart[]> {
+  async getMaintenanceParts(maintenanceId: string, context: SiteAccessContext): Promise<MaintenancePart[]> {
+    const maintenanceRecord = await this.getMaintenance(maintenanceId, context);
     return await db.select().from(maintenanceParts).where(eq(maintenanceParts.maintenanceId, maintenanceId));
   }
 
@@ -748,12 +802,16 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async deleteMaintenancePart(id: string): Promise<boolean> {
+  async deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean> {
+    const part = await db.select().from(maintenanceParts).where(eq(maintenanceParts.id, id));
+    if (part[0]) {
+      await this.getMaintenanceParts(part[0].maintenanceId, context);
+    }
     const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
     return result.length > 0;
   }
 
-  async getMaintenanceTimeSeries(days: number): Promise<Array<{ date: string; cost: number }>> {
+  async getMaintenanceTimeSeries(scope: SiteScope, days: number): Promise<Array<{ date: string; cost: number }>> {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 
@@ -795,7 +853,7 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getMaintenanceCategoryStats(): Promise<Array<{
+  async getMaintenanceCategoryStats(scope: SiteScope): Promise<Array<{
     category: string;
     totalCost: number;
     recordCount: number;
@@ -819,7 +877,7 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getMaintenanceMechanicStats(): Promise<Array<{
+  async getMaintenanceMechanicStats(scope: SiteScope): Promise<Array<{
     mechanicName: string;
     totalCost: number;
     recordCount: number;
@@ -842,7 +900,7 @@ export class DatabaseStorage implements IStorage {
     })).sort((a, b) => b.totalCost - a.totalCost);
   }
 
-  async getMaintenanceInsights(): Promise<{
+  async getMaintenanceInsights(scope: SiteScope): Promise<{
     topCostVehicles: Array<{ vehicleId: string; category: string; totalCost: number; recordCount: number }>;
     topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
     recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;

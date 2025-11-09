@@ -2,81 +2,81 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LIGHT MODE - Professional Fleet Management Theme */
+/* LIGHT MODE - Dark Blue Fleet Management Theme */
 :root {
-  --button-outline: rgba(0,0,0, .10);
-  --badge-outline: rgba(0,0,0, .05);
-  --opaque-button-border-intensity: -8;
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
+  --button-outline: rgba(255,255,255, .10);
+  --badge-outline: rgba(255,255,255, .05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255,255,255, .04);
+  --elevate-2: rgba(255,255,255, .09);
   
-  /* Professional color palette */
-  --background: 217.5deg 7.84% 80%;
-  --foreground: 261deg 78.74% 49.8%;
-  --border: 261deg 78.74% 49.8%;
-  --card: 261deg 78.74% 49.8%;
-  --card-foreground: 222 47% 11%;
-  --card-border: 220 13% 91%;
+  /* Dark Blue color palette */
+  --background: 220 50% 12%;
+  --foreground: 210 20% 98%;
+  --border: 220 30% 20%;
+  --card: 220 45% 15%;
+  --card-foreground: 210 20% 98%;
+  --card-border: 220 30% 20%;
   
-  /* Sidebar with rich blue-gray */
-  --sidebar: 220 20% 96%;
-  --sidebar-foreground: 222 47% 11%;
-  --sidebar-border: 220 13% 88%;
-  --sidebar-primary: 217 89% 48%;
+  /* Sidebar with dark blue */
+  --sidebar: 220 48% 14%;
+  --sidebar-foreground: 210 20% 98%;
+  --sidebar-border: 220 30% 20%;
+  --sidebar-primary: 217 89% 58%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 220 13% 91%;
-  --sidebar-accent-foreground: 222 47% 11%;
-  --sidebar-ring: 217 89% 48%;
+  --sidebar-accent: 220 40% 18%;
+  --sidebar-accent-foreground: 210 20% 98%;
+  --sidebar-ring: 217 89% 58%;
   
   /* Popover */
-  --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
-  --popover-border: 220 13% 91%;
+  --popover: 220 45% 16%;
+  --popover-foreground: 210 20% 98%;
+  --popover-border: 220 30% 22%;
   
-  /* Primary: Professional deep blue */
-  --primary: 217.5deg 7.84% 80%;
-  --primary-foreground: 261deg 78.74% 49.8%;
+  /* Primary: Bright blue */
+  --primary: 217 89% 58%;
+  --primary-foreground: 0 0% 100%;
   
-  /* Secondary: Neutral gray */
-  --secondary: 228deg 4.85% 40.39%;
-  --secondary-foreground: 230deg 14.63% 16.08%;
+  /* Secondary */
+  --secondary: 220 30% 20%;
+  --secondary-foreground: 210 20% 98%;
   
-  /* Muted: Soft gray */
-  --muted: 261deg 78.74% 49.8%;
-  --muted-foreground: 230deg 14.63% 16.08%;
+  /* Muted */
+  --muted: 220 30% 20%;
+  --muted-foreground: 217 10% 68%;
   
-  /* Accent: Vibrant teal for highlights */
-  --accent: 230deg 14.63% 16.08%;
-  --accent-foreground: 230deg 14.63% 16.08%;
+  /* Accent: Bright teal */
+  --accent: 176 58% 42%;
+  --accent-foreground: 0 0% 100%;
   
   /* Destructive */
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   
   /* Input */
-  --input: 230deg 14.63% 16.08%;
-  --ring: 217 89% 48%;
+  --input: 220 30% 25%;
+  --ring: 217 89% 58%;
   
-  /* Chart colors - Professional palette */
-  --chart-1: 217 89% 48%;
-  --chart-2: 176 58% 42%;
-  --chart-3: 142 71% 45%;
-  --chart-4: 262 52% 47%;
-  --chart-5: 340 75% 55%;
+  /* Chart colors - Vibrant for dark background */
+  --chart-1: 217 89% 65%;
+  --chart-2: 176 58% 52%;
+  --chart-3: 142 71% 55%;
+  --chart-4: 262 52% 62%;
+  --chart-5: 340 75% 65%;
   --font-sans: Inter, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Roboto Mono, monospace;
   --radius: .5rem;
   
-  /* Professional subtle shadows */
-  --shadow-2xs: 0px 1px 2px 0px hsl(220 13% 0% / 0.05);
-  --shadow-xs: 0px 1px 3px 0px hsl(220 13% 0% / 0.1), 0px 1px 2px 0px hsl(220 13% 0% / 0.06);
-  --shadow-sm: 0px 2px 4px 0px hsl(220 13% 0% / 0.08), 0px 1px 2px -1px hsl(220 13% 0% / 0.06);
-  --shadow: 0px 4px 6px -1px hsl(220 13% 0% / 0.1), 0px 2px 4px -1px hsl(220 13% 0% / 0.06);
-  --shadow-md: 0px 6px 12px -2px hsl(220 13% 0% / 0.12), 0px 3px 7px -3px hsl(220 13% 0% / 0.1);
-  --shadow-lg: 0px 10px 20px -3px hsl(220 13% 0% / 0.15), 0px 4px 10px -2px hsl(220 13% 0% / 0.08);
-  --shadow-xl: 0px 20px 30px -5px hsl(220 13% 0% / 0.18), 0px 8px 16px -4px hsl(220 13% 0% / 0.12);
-  --shadow-2xl: 0px 25px 50px -12px hsl(220 13% 0% / 0.25);
+  /* Subtle shadows for dark background */
+  --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.3);
+  --shadow-xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px 0px hsl(0 0% 0% / 0.3);
+  --shadow-sm: 0px 2px 4px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.3);
+  --shadow: 0px 4px 6px -1px hsl(0 0% 0% / 0.5), 0px 2px 4px -1px hsl(0 0% 0% / 0.3);
+  --shadow-md: 0px 6px 12px -2px hsl(0 0% 0% / 0.5), 0px 3px 7px -3px hsl(0 0% 0% / 0.4);
+  --shadow-lg: 0px 10px 20px -3px hsl(0 0% 0% / 0.6), 0px 4px 10px -2px hsl(0 0% 0% / 0.4);
+  --shadow-xl: 0px 20px 30px -5px hsl(0 0% 0% / 0.7), 0px 8px 16px -4px hsl(0 0% 0% / 0.5);
+  --shadow-2xl: 0px 25px 50px -12px hsl(0 0% 0% / 0.8);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 

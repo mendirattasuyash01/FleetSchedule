@@ -332,7 +332,7 @@ DRILL-001,drill,800`;
     try {
       const updateSchema = z.object({
         lastServiceHours: z.coerce.number().min(0, "Hours must be non-negative").optional(),
-        lastServiceDate: z.string().datetime().optional().transform(val => val ? new Date(val) : undefined),
+        lastServiceDate: z.string().datetime().nullable().optional().transform(val => val ? new Date(val) : null),
       });
       
       const validatedData = updateSchema.parse(req.body);

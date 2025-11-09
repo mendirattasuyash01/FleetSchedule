@@ -56,7 +56,16 @@ async function upsertUser(
   const ownerEmail = process.env.OWNER_EMAIL?.toLowerCase().trim();
   const userEmail = claims["email"]?.toLowerCase().trim();
   
-  const role = ownerEmail && userEmail === ownerEmail ? "owner" : "user";
+  const allUsers = await storage.getAllUsers();
+  const isFirstUser = allUsers.length === 0;
+  
+  let role = "user";
+  if (ownerEmail && userEmail === ownerEmail) {
+    role = "owner";
+  } else if (!ownerEmail && isFirstUser) {
+    console.log("[Auth] OWNER_EMAIL not set. First user will be assigned owner role.");
+    role = "owner";
+  }
   
   await storage.upsertUser({
     id: claims["sub"],

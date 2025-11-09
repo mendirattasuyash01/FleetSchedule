@@ -83,7 +83,7 @@ export default {
         },
         service: {
           ok: "rgb(34 197 94)",
-          dueSoon: "rgb(245 158 11)",
+          dueSoon: "rgb(234 179 8)",
           overdue: "rgb(239 68 68)",
         },
       },

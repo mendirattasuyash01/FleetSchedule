@@ -2,7 +2,7 @@
 
 ## Overview
 
-A fleet management system designed to track and manage service schedules for 500+ vehicles across multiple categories (Loader, Tipper, Drill, Kobelco, JCB, Hyva). The application monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can add/remove vehicles, update hour meters, import/export fleet data via CSV, and track service history to ensure timely maintenance.
+A fleet management system designed to track and manage service schedules for 500+ vehicles across customizable categories. The application monitors vehicle hour meters and service intervals, providing real-time status indicators for service requirements. Users can create custom vehicle categories, add/remove vehicles, update hour meters, import/export fleet data via CSV, and track service history to ensure timely maintenance.
 
 ## User Preferences
 
@@ -83,6 +83,12 @@ Preferred communication style: Simple, everyday language.
 - Enables future database migration or testing with mock implementations
 - Centralized query logic for maintainability
 
+**Schema Design - Categories**:
+- `categories` table: stores category name (unique slug), displayName, createdAt
+- Server-side validation for category creation (slug format, duplicates)
+- Referential integrity: vehicles reference categories by name (validated on insert)
+- Default categories seeded automatically if table is empty
+
 ### External Dependencies
 
 **Database Service**: Neon PostgreSQL
@@ -115,8 +121,18 @@ Preferred communication style: Simple, everyday language.
 
 ### Features
 
+**Category Management** (NEW):
+- Create custom vehicle categories through Settings page
+- Dynamic category system with slug (name) and display name
+- Category validation: lowercase with hyphens only (e.g., my-category)
+- Prevents deletion of categories that are in use by vehicles
+- Default categories auto-seeded on first load: Loader, Tipper, Drill, Kobelco, JCB, Hyva
+- Real-time updates across Dashboard and vehicle forms when categories change
+
 **Vehicle Management**:
 - Add new vehicles through dialog form with validation (vehicleId, category, currentHours)
+- Category dropdown dynamically populated from custom categories
+- Server-side validation ensures selected category exists
 - Delete vehicles with confirmation dialog (cascades to service records)
 - Real-time updates with cache invalidation and toast notifications
 
@@ -151,6 +167,12 @@ Preferred communication style: Simple, everyday language.
 - **Status Tracking**: Real-time connection status (Connected/Disconnected/Error)
 
 **Recent Updates (November 2025)**:
+- **Custom Category Management**: Implemented full CRUD for vehicle categories
+  - Settings page UI for adding/deleting categories
+  - Dynamic category filters and dropdowns throughout app
+  - Server-side validation (slug format, duplicate prevention, referential integrity)
+  - Prevents deletion of categories in use by vehicles
+  - Auto-seeding of default categories on first load
 - Implemented sidebar navigation using Shadcn UI components
 - Created Settings page for cloud storage management
 - Added cloud integrations database schema and API endpoints

@@ -312,6 +312,17 @@ DRILL-001,drill,800`;
     }
   });
 
+  // Get service history for a vehicle
+  app.get("/api/vehicles/:id/service-history", async (req, res) => {
+    try {
+      const history = await storage.getServiceHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching service history:", error);
+      res.status(500).json({ message: "Failed to fetch service history" });
+    }
+  });
+
   // Create service record
   app.post("/api/service-records", async (req, res) => {
     try {

@@ -30,7 +30,7 @@ import {
   batteries
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, inArray, desc } from "drizzle-orm";
+import { eq, and, inArray, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Vehicle operations

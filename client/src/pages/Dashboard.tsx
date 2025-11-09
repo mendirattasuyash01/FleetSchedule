@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag } from "lucide-react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag, Circle, Battery } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -143,6 +143,26 @@ export default function Dashboard() {
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+  });
+
+  const { data: tyreStats } = useQuery<{
+    recent: number;
+    medium: number;
+    old: number;
+    total: number;
+    ranges: { recent: string; medium: string; old: string };
+  }>({
+    queryKey: ["/api/tyres/stats"],
+  });
+
+  const { data: batteryStats } = useQuery<{
+    recent: number;
+    medium: number;
+    old: number;
+    total: number;
+    ranges: { recent: string; medium: string; old: string };
+  }>({
+    queryKey: ["/api/batteries/stats"],
   });
 
   const vehicles = useMemo(() => 
@@ -549,6 +569,78 @@ export default function Dashboard() {
             isActive={selectedStatus === "overdue"}
           />
         </div>
+
+        {(tyreStats || batteryStats) && (
+          <>
+            <div className="pt-8">
+              <h2 className="text-xl font-semibold mb-4">Fleet Consumables</h2>
+            </div>
+            
+            {tyreStats && (
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3">Tyre Replacements ({tyreStats.total} total)</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <StatusCard 
+                    title="Recent" 
+                    value={tyreStats.recent} 
+                    icon={Circle} 
+                    iconColor="text-service-ok"
+                    description={tyreStats.ranges.recent}
+                    data-testid="card-tyres-recent"
+                  />
+                  <StatusCard 
+                    title="Medium" 
+                    value={tyreStats.medium} 
+                    icon={Circle} 
+                    iconColor="text-service-dueSoon"
+                    description={tyreStats.ranges.medium}
+                    data-testid="card-tyres-medium"
+                  />
+                  <StatusCard 
+                    title="Old" 
+                    value={tyreStats.old} 
+                    icon={Circle} 
+                    iconColor="text-service-overdue"
+                    description={tyreStats.ranges.old}
+                    data-testid="card-tyres-old"
+                  />
+                </div>
+              </div>
+            )}
+            
+            {batteryStats && (
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3">Battery Replacements ({batteryStats.total} total)</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <StatusCard 
+                    title="Recent" 
+                    value={batteryStats.recent} 
+                    icon={Battery} 
+                    iconColor="text-service-ok"
+                    description={batteryStats.ranges.recent}
+                    data-testid="card-batteries-recent"
+                  />
+                  <StatusCard 
+                    title="Medium" 
+                    value={batteryStats.medium} 
+                    icon={Battery} 
+                    iconColor="text-service-dueSoon"
+                    description={batteryStats.ranges.medium}
+                    data-testid="card-batteries-medium"
+                  />
+                  <StatusCard 
+                    title="Old" 
+                    value={batteryStats.old} 
+                    icon={Battery} 
+                    iconColor="text-service-overdue"
+                    description={batteryStats.ranges.old}
+                    data-testid="card-batteries-old"
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
 
         <div className="space-y-4">
           <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">

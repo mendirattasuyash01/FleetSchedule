@@ -19,6 +19,8 @@ import {
   type InsertTyre,
   type Battery,
   type InsertBattery,
+  type Maintenance,
+  type InsertMaintenance,
   vehicles,
   serviceRecords,
   serviceHistory,
@@ -27,7 +29,8 @@ import {
   categoryServiceSchedules,
   users,
   tyres,
-  batteries
+  batteries,
+  maintenance
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray, desc, sql } from "drizzle-orm";
@@ -90,6 +93,13 @@ export interface IStorage {
   createBattery(battery: InsertBattery): Promise<Battery>;
   deleteBattery(id: string): Promise<boolean>;
   getBatteryStats(): Promise<{ recent: number; medium: number; old: number }>;
+  
+  // Maintenance operations
+  getAllMaintenance(): Promise<Maintenance[]>;
+  getMaintenance(id: string): Promise<Maintenance | undefined>;
+  createMaintenance(record: InsertMaintenance): Promise<Maintenance>;
+  updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined>;
+  deleteMaintenance(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -390,6 +400,34 @@ export class DatabaseStorage implements IStorage {
       medium: Number(result[0]?.medium || 0),
       old: Number(result[0]?.old || 0),
     };
+  }
+
+  async getAllMaintenance(): Promise<Maintenance[]> {
+    return await db.select().from(maintenance).orderBy(desc(maintenance.maintenanceDate));
+  }
+
+  async getMaintenance(id: string): Promise<Maintenance | undefined> {
+    const result = await db.select().from(maintenance).where(eq(maintenance.id, id));
+    return result[0];
+  }
+
+  async createMaintenance(record: InsertMaintenance): Promise<Maintenance> {
+    const result = await db.insert(maintenance).values(record).returning();
+    return result[0];
+  }
+
+  async updateMaintenance(id: string, record: Partial<InsertMaintenance>): Promise<Maintenance | undefined> {
+    const result = await db
+      .update(maintenance)
+      .set(record)
+      .where(eq(maintenance.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteMaintenance(id: string): Promise<boolean> {
+    const result = await db.delete(maintenance).where(eq(maintenance.id, id)).returning();
+    return result.length > 0;
   }
 }
 

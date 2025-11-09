@@ -31,6 +31,29 @@ Preferred communication style: Simple, everyday language.
 - **Authentication**: Replit Auth integration supporting multiple providers. Sessions managed with `express-session` and `connect-pg-simple`, stored in PostgreSQL.
 - **Role-Based Access Control**: Two roles: `owner` (full access) and `user` (limited access). Roles enforced via backend middleware (`isAuthenticated`, `isOwner`) and influence frontend UI. `OWNER_EMAIL` environment variable determines owner.
 
+### Multi-Site Architecture (Backend Complete - November 2025)
+- **Overview**: Flat site architecture enabling companies to manage multiple locations with separate vehicle fleets, maintenance records, tyres, and batteries per site. Global site switching allows owners to view/edit all sites, while users are restricted to their assigned site.
+- **Database Schema**: Three new tables added:
+  - `sites`: Primary site records with name, code, address, and owner association
+  - `user_sites`: Join table mapping users to permitted sites (many-to-many)
+  - All resource tables (`vehicles`, `service_records`, `tyres`, `batteries`, `maintenance`, etc.) include `siteId` foreign key with appropriate indexes for performance
+- **Default Site**: Migration backfilled 1,547+ existing records to default site (ID: `df22753d-785b-4883-bc26-b8337e1ebebd`)
+- **Backend Implementation**: ✅ COMPLETE
+  - **Storage Layer**: Refactored IStorage interface and DatabaseStorage implementation with data-first/context-last convention:
+    - All CREATE methods accept `(payload, SiteAccessContext)` - validate access via `assertSiteAccess()` and populate `siteId` from payload or `context.defaultSiteId`
+    - All READ methods accept `(params, SiteScope)` - filter results via `buildSiteFilter()` for proper site isolation
+  - **API Routes**: All 60+ endpoints updated with multi-site support:
+    - Helper functions: `buildSiteScope(user, siteId?)` for reads, `buildSiteAccessContext(user, siteId?)` for writes
+    - Owners can access all sites (`includeAll: true`), users restricted to `allowedSiteIds`
+  - **Security**: Access control enforced at storage layer - prevents cross-site data leakage
+  - **Analytics**: All maintenance analytics endpoints support site filtering (timeseries, categories, mechanics, insights)
+- **Frontend Implementation**: 🔄 PENDING
+  - Site context provider for global state management
+  - Site selector UI in header (dropdown with "All Sites" option for owners)
+  - Site management interface in Settings (owner-only CRUD)
+  - Update all data fetching hooks to include siteId parameter
+  - Analytics dashboard updates for site filtering
+
 ### Features
 - **Category Management**: Create, update, and delete custom vehicle categories via a Settings page. Dynamic category filtering and validation. Default categories are seeded.
 - **Vehicle Management**: Add, update, and delete vehicles with validation. Dynamic category population.

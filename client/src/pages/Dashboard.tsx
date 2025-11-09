@@ -265,24 +265,31 @@ export default function Dashboard() {
     return "ok";
   };
 
-  const filteredVehicles = vehicles.filter((vehicle) => {
+  // First filter by category and search
+  const categoryFilteredVehicles = vehicles.filter((vehicle) => {
     const matchesCategory = selectedCategory === "all" || vehicle.category === selectedCategory;
-    const matchesSearch = vehicle.id.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = selectedStatus === "all" || getVehicleStatus(vehicle) === selectedStatus;
-    return matchesCategory && matchesSearch && matchesStatus;
+    return matchesCategory;
   });
 
-  const totalVehicles = vehicles.length;
-  const okCount = vehicles.filter(v => 
+  // Calculate status counts based on category-filtered vehicles
+  const totalVehicles = categoryFilteredVehicles.length;
+  const okCount = categoryFilteredVehicles.filter(v => 
     v.services.every(s => s.status === "ok")
   ).length;
-  const dueSoonCount = vehicles.filter(v => 
+  const dueSoonCount = categoryFilteredVehicles.filter(v => 
     v.services.some(s => s.status === "dueSoon") && 
     !v.services.some(s => s.status === "overdue")
   ).length;
-  const overdueCount = vehicles.filter(v => 
+  const overdueCount = categoryFilteredVehicles.filter(v => 
     v.services.some(s => s.status === "overdue")
   ).length;
+
+  // Then apply search and status filters for display
+  const filteredVehicles = categoryFilteredVehicles.filter((vehicle) => {
+    const matchesSearch = vehicle.id.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = selectedStatus === "all" || getVehicleStatus(vehicle) === selectedStatus;
+    return matchesSearch && matchesStatus;
+  });
 
   const categoryCounts: Record<VehicleCategory, number> = useMemo(() => {
     const counts: Record<string, number> = { all: vehicles.length };
@@ -510,7 +517,7 @@ export default function Dashboard() {
             value={totalVehicles} 
             icon={Truck} 
             iconColor="text-primary"
-            description="Active fleet"
+            description={selectedCategory === "all" ? "Active fleet" : `In ${categories.find(c => c.name === selectedCategory)?.displayName || selectedCategory}`}
             onClick={() => setSelectedStatus("all")}
             isActive={selectedStatus === "all"}
           />
@@ -519,7 +526,7 @@ export default function Dashboard() {
             value={okCount} 
             icon={CheckCircle} 
             iconColor="text-service-ok"
-            description="All services current"
+            description={selectedCategory === "all" ? "All services current" : "Services current"}
             onClick={() => setSelectedStatus("ok")}
             isActive={selectedStatus === "ok"}
           />
@@ -528,7 +535,7 @@ export default function Dashboard() {
             value={dueSoonCount} 
             icon={AlertTriangle} 
             iconColor="text-service-dueSoon"
-            description="Within 50 hours"
+            description={selectedCategory === "all" ? "Within 50 hours" : "Needs attention soon"}
             onClick={() => setSelectedStatus("dueSoon")}
             isActive={selectedStatus === "dueSoon"}
           />
@@ -537,7 +544,7 @@ export default function Dashboard() {
             value={overdueCount} 
             icon={XCircle} 
             iconColor="text-service-overdue"
-            description="Requires immediate attention"
+            description={selectedCategory === "all" ? "Requires immediate attention" : "Needs service now"}
             onClick={() => setSelectedStatus("overdue")}
             isActive={selectedStatus === "overdue"}
           />

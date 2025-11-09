@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/select";
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertVehicleSchema } from "@shared/schema";
@@ -111,6 +112,7 @@ type StatusFilter = "all" | "ok" | "dueSoon" | "overdue";
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const { isOwner } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -440,15 +442,17 @@ export default function Dashboard() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button 
-                variant="outline" 
-                size="default"
-                onClick={handleExport}
-                data-testid="button-export-csv"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Export
-              </Button>
+              {isOwner && (
+                <Button 
+                  variant="outline" 
+                  size="default"
+                  onClick={handleExport}
+                  data-testid="button-export-csv"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+              )}
               <Button 
                 variant="outline" 
                 size="default"
@@ -552,6 +556,7 @@ export default function Dashboard() {
                 onViewDetails={handleViewDetails}
                 onUpdateHours={handleUpdateHours}
                 onDelete={handleDeleteVehicle}
+                isOwner={isOwner}
               />
             ))}
           </div>

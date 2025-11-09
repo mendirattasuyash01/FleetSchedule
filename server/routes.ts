@@ -170,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Export - Must come before /:id route
-  app.get("/api/vehicles/export", isAuthenticated, async (req, res) => {
+  app.get("/api/vehicles/export", isAuthenticated, isOwner, async (req, res) => {
     try {
       const vehicles = await storage.getAllVehicles();
       

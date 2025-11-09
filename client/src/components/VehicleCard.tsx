@@ -26,9 +26,10 @@ interface VehicleCardProps {
   onViewDetails: (vehicle: Vehicle) => void;
   onUpdateHours: (vehicle: Vehicle) => void;
   onDelete?: (vehicleId: string) => void;
+  isOwner?: boolean;
 }
 
-export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours, onDelete }: VehicleCardProps) {
+export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours, onDelete, isOwner }: VehicleCardProps) {
   const overallStatus: ServiceStatus = 
     vehicle.services.some(s => s.status === "overdue") ? "overdue" :
     vehicle.services.some(s => s.status === "dueSoon") ? "dueSoon" : "ok";
@@ -87,17 +88,19 @@ export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours, onD
             <Eye className="h-4 w-4 mr-1" />
             Details
           </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="flex-1"
-            onClick={() => onUpdateHours(vehicle)}
-            data-testid={`button-update-hours-${vehicle.id}`}
-          >
-            <Edit className="h-4 w-4 mr-1" />
-            Update
-          </Button>
-          {onDelete && (
+          {isOwner && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="flex-1"
+              onClick={() => onUpdateHours(vehicle)}
+              data-testid={`button-update-hours-${vehicle.id}`}
+            >
+              <Edit className="h-4 w-4 mr-1" />
+              Update
+            </Button>
+          )}
+          {isOwner && onDelete && (
             <Button 
               variant="outline" 
               size="icon"

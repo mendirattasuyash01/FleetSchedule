@@ -24,12 +24,13 @@ function buildSiteScope(user: any, siteId?: string): SiteScope {
   }
 }
 
-function buildSiteAccessContext(user: any): SiteAccessContext {
-  const defaultSiteId = "df22753d-785b-4883-bc26-b8337e1ebebd";
+function buildSiteAccessContext(user: any, siteId?: string): SiteAccessContext {
+  const defaultSiteId = siteId || "df22753d-785b-4883-bc26-b8337e1ebebd";
   return {
     userId: user.id,
     role: user.role,
     allowedSiteIds: user.role === "owner" ? [] : [defaultSiteId],
+    defaultSiteId,
   };
 }
 

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema } from "@shared/schema";
+import { insertVehicleSchema, insertServiceRecordSchema, insertTyreSchema, insertBatterySchema, insertMaintenanceSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import { Readable } from "stream";
@@ -1211,6 +1211,87 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     } catch (error) {
       console.error("Error deleting battery:", error);
       res.status(500).json({ message: "Failed to delete battery" });
+    }
+  });
+
+  // Maintenance routes
+  app.get("/api/maintenance", isAuthenticated, async (req, res) => {
+    try {
+      const maintenanceRecords = await storage.getAllMaintenance();
+      res.json(maintenanceRecords);
+    } catch (error) {
+      console.error("Error fetching maintenance records:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance records" });
+    }
+  });
+
+  app.get("/api/maintenance/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const record = await storage.getMaintenance(id);
+      
+      if (!record) {
+        return res.status(404).json({ message: "Maintenance record not found" });
+      }
+      
+      res.json(record);
+    } catch (error) {
+      console.error("Error fetching maintenance record:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance record" });
+    }
+  });
+
+  app.post("/api/maintenance", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertMaintenanceSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
+      }
+      
+      const record = await storage.createMaintenance(parsed.data);
+      res.status(201).json(record);
+    } catch (error: any) {
+      console.error("Error creating maintenance record:", error);
+      res.status(500).json({ message: "Failed to create maintenance record" });
+    }
+  });
+
+  app.put("/api/maintenance/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const parsed = insertMaintenanceSchema.partial().safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
+      }
+      
+      const record = await storage.updateMaintenance(id, parsed.data);
+      
+      if (!record) {
+        return res.status(404).json({ message: "Maintenance record not found" });
+      }
+      
+      res.json(record);
+    } catch (error: any) {
+      console.error("Error updating maintenance record:", error);
+      res.status(500).json({ message: "Failed to update maintenance record" });
+    }
+  });
+
+  app.delete("/api/maintenance/:id", isAuthenticated, isOwner, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteMaintenance(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Maintenance record not found" });
+      }
+      
+      res.json({ message: "Maintenance record deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting maintenance record:", error);
+      res.status(500).json({ message: "Failed to delete maintenance record" });
     }
   });
 

@@ -731,6 +731,11 @@ DRILL-001,drill,800`;
       if (interval) updateData.interval = interval;
 
       const schedule = await storage.updateCategoryServiceSchedule(id, updateData);
+      
+      if (!schedule) {
+        return res.status(404).json({ message: "Schedule not found" });
+      }
+      
       res.json(schedule);
     } catch (error) {
       console.error("Error updating category schedule:", error);

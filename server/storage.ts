@@ -68,7 +68,7 @@ export interface IStorage {
   // Category service schedule operations
   getCategoryServiceSchedules(categoryName: string): Promise<CategoryServiceSchedule[]>;
   createCategoryServiceSchedule(schedule: InsertCategoryServiceSchedule): Promise<CategoryServiceSchedule>;
-  updateCategoryServiceSchedule(id: string, schedule: Partial<InsertCategoryServiceSchedule>): Promise<CategoryServiceSchedule>;
+  updateCategoryServiceSchedule(id: string, schedule: Partial<InsertCategoryServiceSchedule>): Promise<CategoryServiceSchedule | undefined>;
   deleteCategoryServiceSchedule(id: string): Promise<boolean>;
   deleteCategoryServiceSchedules(categoryName: string): Promise<boolean>;
   
@@ -283,12 +283,12 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateCategoryServiceSchedule(id: string, schedule: Partial<InsertCategoryServiceSchedule>): Promise<CategoryServiceSchedule> {
+  async updateCategoryServiceSchedule(id: string, schedule: Partial<InsertCategoryServiceSchedule>): Promise<CategoryServiceSchedule | undefined> {
     const result = await db.update(categoryServiceSchedules)
       .set(schedule)
       .where(eq(categoryServiceSchedules.id, id))
       .returning();
-    return result[0];
+    return result[0] || undefined;
   }
 
   async deleteCategoryServiceSchedule(id: string): Promise<boolean> {

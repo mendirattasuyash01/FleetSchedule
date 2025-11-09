@@ -8,14 +8,24 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload, Plus, Trash2, Tag } from "lucide-react";
-import type { CloudIntegration, Category } from "@shared/schema";
+import { Cloud, RefreshCw, Link as LinkIcon, Unlink, Download, Upload, Plus, Trash2, Tag, RotateCcw, Edit, Save, X } from "lucide-react";
+import type { CloudIntegration, Category, CategoryServiceSchedule } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function Settings() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isOwner = user?.role === "owner";
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDisplayName, setNewCategoryDisplayName] = useState("");
+  const [selectedScheduleCategory, setSelectedScheduleCategory] = useState("");
+  const [newServiceType, setNewServiceType] = useState("");
+  const [newInterval, setNewInterval] = useState("");
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [editServiceType, setEditServiceType] = useState("");
+  const [editInterval, setEditInterval] = useState("");
 
   const { data: integrations = [], isLoading } = useQuery<CloudIntegration[]>({
     queryKey: ["/api/settings/integrations"],
@@ -161,6 +171,147 @@ export default function Settings() {
     addCategoryMutation.mutate({
       name: newCategoryName.toLowerCase().replace(/\s+/g, "-"),
       displayName: newCategoryDisplayName,
+    });
+  };
+
+  // Fetch schedules for selected category
+  const { data: schedules = [], isLoading: schedulesLoading } = useQuery<CategoryServiceSchedule[]>({
+    queryKey: ["/api/categories", selectedScheduleCategory, "schedules"],
+    enabled: !!selectedScheduleCategory,
+  });
+
+  // Add schedule mutation
+  const addScheduleMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/categories/${selectedScheduleCategory}/schedules`, {
+        serviceType: newServiceType,
+        interval: parseInt(newInterval),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", selectedScheduleCategory, "schedules"] });
+      setNewServiceType("");
+      setNewInterval("");
+      toast({
+        title: "Schedule Added",
+        description: "Service schedule has been added successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to add schedule",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update schedule mutation
+  const updateScheduleMutation = useMutation({
+    mutationFn: async ({ id, serviceType, interval }: { id: string; serviceType: string; interval: number }) => {
+      return apiRequest("PUT", `/api/categories/${selectedScheduleCategory}/schedules/${id}`, {
+        serviceType,
+        interval,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", selectedScheduleCategory, "schedules"] });
+      setEditingScheduleId(null);
+      setEditServiceType("");
+      setEditInterval("");
+      toast({
+        title: "Schedule Updated",
+        description: "Service schedule has been updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to update schedule",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete schedule mutation
+  const deleteScheduleMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/categories/${selectedScheduleCategory}/schedules/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", selectedScheduleCategory, "schedules"] });
+      toast({
+        title: "Schedule Deleted",
+        description: "Service schedule has been deleted successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to delete schedule",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Restore defaults mutation
+  const restoreDefaultsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/categories/${selectedScheduleCategory}/schedules/restore-defaults`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories", selectedScheduleCategory, "schedules"] });
+      toast({
+        title: "Defaults Restored",
+        description: "Default service schedules have been restored",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to restore defaults",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddSchedule = () => {
+    if (!newServiceType.trim() || !newInterval.trim()) {
+      toast({
+        title: "Missing Information",
+        description: "Please provide both service type and interval",
+        variant: "destructive",
+      });
+      return;
+    }
+    addScheduleMutation.mutate();
+  };
+
+  const startEditing = (schedule: CategoryServiceSchedule) => {
+    setEditingScheduleId(schedule.id);
+    setEditServiceType(schedule.serviceType);
+    setEditInterval(schedule.interval.toString());
+  };
+
+  const cancelEditing = () => {
+    setEditingScheduleId(null);
+    setEditServiceType("");
+    setEditInterval("");
+  };
+
+  const saveEdit = (id: string) => {
+    if (!editServiceType.trim() || !editInterval.trim()) {
+      toast({
+        title: "Missing Information",
+        description: "Please provide both service type and interval",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateScheduleMutation.mutate({
+      id,
+      serviceType: editServiceType,
+      interval: parseInt(editInterval),
     });
   };
 
@@ -422,6 +573,183 @@ export default function Settings() {
             )}
           </div>
         </section>
+
+        <Separator />
+
+        {/* Service Schedules Section */}
+        {isOwner && (
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Service Schedules</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              Configure service intervals for each vehicle category
+            </p>
+
+            <Card className="mb-4">
+              <CardHeader>
+                <CardTitle className="text-lg">Select Category</CardTitle>
+                <CardDescription>Choose a category to manage its service schedules</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Select value={selectedScheduleCategory} onValueChange={setSelectedScheduleCategory}>
+                  <SelectTrigger data-testid="select-schedule-category">
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.name}>
+                        {cat.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </CardContent>
+            </Card>
+
+            {selectedScheduleCategory && (
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg">
+                        Service Schedules - {categories.find(c => c.name === selectedScheduleCategory)?.displayName}
+                      </CardTitle>
+                      <CardDescription>Add or modify service types and intervals</CardDescription>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => restoreDefaultsMutation.mutate()}
+                      disabled={restoreDefaultsMutation.isPending}
+                      data-testid="button-restore-defaults"
+                    >
+                      <RotateCcw className="h-4 w-4 mr-2" />
+                      Restore Defaults
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {/* Add New Schedule Form */}
+                  <div className="flex gap-3 mb-4 pb-4 border-b">
+                    <div className="flex-1">
+                      <Label htmlFor="service-type" className="text-sm mb-2 block">
+                        Service Type
+                      </Label>
+                      <Input
+                        id="service-type"
+                        placeholder="e.g., Oil Service"
+                        value={newServiceType}
+                        onChange={(e) => setNewServiceType(e.target.value)}
+                        data-testid="input-service-type"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Label htmlFor="interval" className="text-sm mb-2 block">
+                        Interval (hours)
+                      </Label>
+                      <Input
+                        id="interval"
+                        type="number"
+                        placeholder="e.g., 500"
+                        value={newInterval}
+                        onChange={(e) => setNewInterval(e.target.value)}
+                        data-testid="input-interval"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        onClick={handleAddSchedule}
+                        disabled={addScheduleMutation.isPending}
+                        data-testid="button-add-schedule"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Schedules List */}
+                  {schedulesLoading ? (
+                    <div className="text-sm text-muted-foreground">Loading schedules...</div>
+                  ) : schedules.length === 0 ? (
+                    <div className="text-sm text-muted-foreground">No schedules defined for this category</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {schedules.map((schedule) => (
+                        <div
+                          key={schedule.id}
+                          className="flex items-center gap-3 p-3 border rounded-md"
+                          data-testid={`schedule-item-${schedule.id}`}
+                        >
+                          {editingScheduleId === schedule.id ? (
+                            <>
+                              <Input
+                                value={editServiceType}
+                                onChange={(e) => setEditServiceType(e.target.value)}
+                                placeholder="Service Type"
+                                className="flex-1"
+                                data-testid="input-edit-service-type"
+                              />
+                              <Input
+                                value={editInterval}
+                                onChange={(e) => setEditInterval(e.target.value)}
+                                type="number"
+                                placeholder="Interval"
+                                className="flex-1"
+                                data-testid="input-edit-interval"
+                              />
+                              <Button
+                                size="icon"
+                                onClick={() => saveEdit(schedule.id)}
+                                disabled={updateScheduleMutation.isPending}
+                                data-testid="button-save-edit"
+                              >
+                                <Save className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                onClick={cancelEditing}
+                                data-testid="button-cancel-edit"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex-1">
+                                <div className="font-medium">{schedule.serviceType}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  Every {schedule.interval} hours
+                                </div>
+                              </div>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => startEditing(schedule)}
+                                data-testid={`button-edit-${schedule.id}`}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => deleteScheduleMutation.mutate(schedule.id)}
+                                disabled={deleteScheduleMutation.isPending}
+                                data-testid={`button-delete-${schedule.id}`}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

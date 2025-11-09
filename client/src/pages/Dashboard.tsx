@@ -9,6 +9,7 @@ import UpdateHoursDialog from "@/components/UpdateHoursDialog";
 import VehicleDetailDialog from "@/components/VehicleDetailDialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import type { Category } from "@shared/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -130,6 +131,10 @@ export default function Dashboard() {
 
   const { data: apiVehicles = [], isLoading, isError } = useQuery<ApiVehicle[]>({
     queryKey: ["/api/vehicles"],
+  });
+
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ["/api/categories"],
   });
 
   const vehicles = useMemo(() => 
@@ -266,15 +271,13 @@ export default function Dashboard() {
     v.services.some(s => s.status === "overdue")
   ).length;
 
-  const categoryCounts: Record<VehicleCategory, number> = {
-    all: vehicles.length,
-    loader: vehicles.filter(v => v.category === "loader").length,
-    tipper: vehicles.filter(v => v.category === "tipper").length,
-    drill: vehicles.filter(v => v.category === "drill").length,
-    kobelco: vehicles.filter(v => v.category === "kobelco").length,
-    jcb: vehicles.filter(v => v.category === "jcb").length,
-    hyva: vehicles.filter(v => v.category === "hyva").length,
-  };
+  const categoryCounts: Record<VehicleCategory, number> = useMemo(() => {
+    const counts: Record<string, number> = { all: vehicles.length };
+    categories.forEach(cat => {
+      counts[cat.name] = vehicles.filter(v => v.category === cat.name).length;
+    });
+    return counts;
+  }, [vehicles, categories]);
 
   const handleViewDetails = (vehicle: Vehicle) => {
     setSelectedVehicle(vehicle);
@@ -606,12 +609,11 @@ export default function Dashboard() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="loader">Loader</SelectItem>
-                        <SelectItem value="tipper">Tipper</SelectItem>
-                        <SelectItem value="drill">Drill</SelectItem>
-                        <SelectItem value="kobelco">Kobelco</SelectItem>
-                        <SelectItem value="jcb">JCB</SelectItem>
-                        <SelectItem value="hyva">Hyva</SelectItem>
+                        {categories.map(cat => (
+                          <SelectItem key={cat.id} value={cat.name}>
+                            {cat.displayName}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

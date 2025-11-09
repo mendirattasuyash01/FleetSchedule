@@ -243,6 +243,13 @@ DRILL-001,drill,800`;
   app.post("/api/vehicles", async (req, res) => {
     try {
       const validatedData = insertVehicleSchema.parse(req.body);
+      
+      // Validate that the category exists
+      const category = await storage.getCategory(validatedData.category);
+      if (!category) {
+        return res.status(400).json({ message: "Invalid category. Please select a valid category." });
+      }
+      
       const vehicle = await storage.createVehicle(validatedData);
       res.status(201).json(vehicle);
     } catch (error) {
@@ -478,14 +485,31 @@ DRILL-001,drill,800`;
     try {
       const { name, displayName } = req.body;
       
+      // Validate inputs
       if (!name || !displayName) {
         return res.status(400).json({ message: "Name and display name are required" });
+      }
+      
+      if (typeof name !== 'string' || typeof displayName !== 'string') {
+        return res.status(400).json({ message: "Name and display name must be strings" });
+      }
+      
+      if (name.trim().length === 0 || displayName.trim().length === 0) {
+        return res.status(400).json({ message: "Name and display name cannot be empty" });
+      }
+      
+      // Validate slug format (lowercase, alphanumeric, hyphens only)
+      const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+      if (!slugRegex.test(name)) {
+        return res.status(400).json({ 
+          message: "Category name must be lowercase with hyphens only (e.g., my-category)" 
+        });
       }
       
       // Check if category already exists
       const existing = await storage.getCategory(name);
       if (existing) {
-        return res.status(400).json({ message: "Category already exists" });
+        return res.status(409).json({ message: "Category already exists" });
       }
       
       const category = await storage.createCategory({ name, displayName });
@@ -500,6 +524,24 @@ DRILL-001,drill,800`;
   app.delete("/api/categories/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      
+      // Find the category to get its name for vehicle check
+      const allCategories = await storage.getAllCategories();
+      const categoryToDelete = allCategories.find(c => c.id === id);
+      
+      if (!categoryToDelete) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+      
+      // Check if any vehicles use this category
+      const allVehicles = await storage.getAllVehicles();
+      const vehiclesUsingCategory = allVehicles.filter(v => v.category === categoryToDelete.name);
+      
+      if (vehiclesUsingCategory.length > 0) {
+        return res.status(400).json({ 
+          message: `Cannot delete category: ${vehiclesUsingCategory.length} vehicle(s) are using this category` 
+        });
+      }
       
       const deleted = await storage.deleteCategory(id);
       

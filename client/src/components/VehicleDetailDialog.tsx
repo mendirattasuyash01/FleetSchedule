@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Vehicle } from "./VehicleCard";
 import ServiceDetailTable, { ServiceDetail } from "./ServiceDetailTable";
 import ServiceStatusBadge, { ServiceStatus } from "./ServiceStatusBadge";
+import EditServiceRecordDialog from "./EditServiceRecordDialog";
 import { Edit } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface VehicleDetailDialogProps {
   open: boolean;
@@ -51,6 +56,58 @@ export default function VehicleDetailDialog({
   vehicle,
   onUpdateHours 
 }: VehicleDetailDialogProps) {
+  const { toast } = useToast();
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [selectedService, setSelectedService] = useState<{
+    id: string;
+    serviceType: string;
+    interval: number;
+    lastServiceHours: number;
+    lastServiceDate: string | null;
+  } | null>(null);
+
+  const updateServiceMutation = useMutation({
+    mutationFn: async ({ recordId, hours, date }: { recordId: string; hours: number; date: Date | null }) => {
+      return apiRequest("PUT", `/api/service-records/${recordId}`, {
+        lastServiceHours: hours,
+        lastServiceDate: date ? date.toISOString() : null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      toast({
+        title: "Success",
+        description: "Service record updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update service record",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleEditService = (serviceId: string) => {
+    if (!vehicle) return;
+    const service = vehicle.services.find(s => s.id === serviceId);
+    if (service) {
+      setSelectedService({
+        id: service.id,
+        serviceType: service.type,
+        interval: service.interval,
+        lastServiceHours: service.lastServiceHours,
+        lastServiceDate: service.lastServiceDate,
+      });
+      setEditDialogOpen(true);
+    }
+  };
+
+  const handleUpdateService = (recordId: string, hours: number, date: Date | null) => {
+    updateServiceMutation.mutate({ recordId, hours, date });
+  };
+
   if (!vehicle) return null;
 
   const overallStatus: ServiceStatus = 
@@ -58,9 +115,11 @@ export default function VehicleDetailDialog({
     vehicle.services.some(s => s.status === "dueSoon") ? "dueSoon" : "ok";
 
   const serviceDetails: ServiceDetail[] = vehicle.services.map(service => ({
+    id: service.id,
     type: `${service.interval} Hours Service`,
     interval: service.interval,
     lastServiceHours: service.lastServiceHours,
+    lastServiceDate: service.lastServiceDate,
     nextDueHours: service.lastServiceHours + service.interval,
     status: service.status,
     tasks: serviceTasksMap[service.interval.toString()] || []
@@ -112,9 +171,21 @@ export default function VehicleDetailDialog({
 
           <div>
             <h3 className="text-lg font-semibold mb-4">Service Schedule</h3>
-            <ServiceDetailTable services={serviceDetails} currentHours={vehicle.currentHours} />
+            <ServiceDetailTable 
+              services={serviceDetails} 
+              currentHours={vehicle.currentHours}
+              onEditService={handleEditService}
+            />
           </div>
         </div>
+
+        <EditServiceRecordDialog
+          open={editDialogOpen}
+          onOpenChange={setEditDialogOpen}
+          serviceRecord={selectedService}
+          vehicleId={vehicle.id}
+          onUpdate={handleUpdateService}
+        />
       </DialogContent>
     </Dialog>
   );

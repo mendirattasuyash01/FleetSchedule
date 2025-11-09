@@ -15,7 +15,9 @@ export interface IStorage {
   getVehicle(id: string): Promise<Vehicle | undefined>;
   getVehicleByVehicleId(vehicleId: string): Promise<Vehicle | undefined>;
   createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
+  createManyVehicles(vehicles: InsertVehicle[]): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }>;
   updateVehicleHours(id: string, currentHours: number): Promise<Vehicle | undefined>;
+  deleteVehicle(id: string): Promise<boolean>;
   
   // Service record operations
   getAllServiceRecords(): Promise<ServiceRecord[]>;
@@ -51,6 +53,43 @@ export class DatabaseStorage implements IStorage {
       .where(eq(vehicles.id, id))
       .returning();
     return result[0];
+  }
+
+  async createManyVehicles(vehiclesToCreate: InsertVehicle[]): Promise<{ created: Vehicle[]; errors: Array<{ row: number; vehicleId: string; error: string }> }> {
+    const created: Vehicle[] = [];
+    const errors: Array<{ row: number; vehicleId: string; error: string }> = [];
+
+    for (let i = 0; i < vehiclesToCreate.length; i++) {
+      const vehicle = vehiclesToCreate[i];
+      try {
+        // Check if vehicle already exists
+        const existing = await this.getVehicleByVehicleId(vehicle.vehicleId);
+        if (existing) {
+          errors.push({
+            row: i + 1,
+            vehicleId: vehicle.vehicleId,
+            error: "Vehicle ID already exists"
+          });
+          continue;
+        }
+
+        const result = await db.insert(vehicles).values(vehicle).returning();
+        created.push(result[0]);
+      } catch (error) {
+        errors.push({
+          row: i + 1,
+          vehicleId: vehicle.vehicleId,
+          error: error instanceof Error ? error.message : "Unknown error"
+        });
+      }
+    }
+
+    return { created, errors };
+  }
+
+  async deleteVehicle(id: string): Promise<boolean> {
+    const result = await db.delete(vehicles).where(eq(vehicles.id, id)).returning();
+    return result.length > 0;
   }
 
   async getAllServiceRecords(): Promise<ServiceRecord[]> {

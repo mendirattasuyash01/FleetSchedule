@@ -3,8 +3,12 @@ import {
   type InsertVehicle,
   type ServiceRecord,
   type InsertServiceRecord,
+  type CloudIntegration,
+  type InsertCloudIntegration,
+  type UpdateCloudIntegration,
   vehicles,
-  serviceRecords
+  serviceRecords,
+  cloudIntegrations
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray } from "drizzle-orm";
@@ -24,6 +28,13 @@ export interface IStorage {
   getServiceRecordsByVehicle(vehicleId: string): Promise<ServiceRecord[]>;
   createServiceRecord(record: InsertServiceRecord): Promise<ServiceRecord>;
   updateServiceRecord(id: string, lastServiceHours: number): Promise<ServiceRecord | undefined>;
+  
+  // Cloud integration operations
+  getAllCloudIntegrations(): Promise<CloudIntegration[]>;
+  getCloudIntegration(provider: string): Promise<CloudIntegration | undefined>;
+  createCloudIntegration(integration: InsertCloudIntegration): Promise<CloudIntegration>;
+  updateCloudIntegration(provider: string, data: UpdateCloudIntegration): Promise<CloudIntegration | undefined>;
+  deleteCloudIntegration(provider: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -112,6 +123,34 @@ export class DatabaseStorage implements IStorage {
       .where(eq(serviceRecords.id, id))
       .returning();
     return result[0];
+  }
+
+  async getAllCloudIntegrations(): Promise<CloudIntegration[]> {
+    return await db.select().from(cloudIntegrations);
+  }
+
+  async getCloudIntegration(provider: string): Promise<CloudIntegration | undefined> {
+    const result = await db.select().from(cloudIntegrations).where(eq(cloudIntegrations.provider, provider));
+    return result[0];
+  }
+
+  async createCloudIntegration(integration: InsertCloudIntegration): Promise<CloudIntegration> {
+    const result = await db.insert(cloudIntegrations).values(integration).returning();
+    return result[0];
+  }
+
+  async updateCloudIntegration(provider: string, data: UpdateCloudIntegration): Promise<CloudIntegration | undefined> {
+    const result = await db
+      .update(cloudIntegrations)
+      .set(data)
+      .where(eq(cloudIntegrations.provider, provider))
+      .returning();
+    return result[0];
+  }
+
+  async deleteCloudIntegration(provider: string): Promise<boolean> {
+    const result = await db.delete(cloudIntegrations).where(eq(cloudIntegrations.provider, provider)).returning();
+    return result.length > 0;
   }
 }
 

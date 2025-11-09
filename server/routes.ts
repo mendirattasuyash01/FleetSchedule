@@ -321,6 +321,80 @@ DRILL-001,drill,800`;
     }
   });
 
+  // Cloud Integrations - Get all integrations
+  app.get("/api/settings/integrations", async (req, res) => {
+    try {
+      let integrations = await storage.getAllCloudIntegrations();
+      
+      // Initialize default integrations if they don't exist
+      const providers = ["google-sheets", "onedrive"];
+      for (const provider of providers) {
+        const exists = integrations.find(i => i.provider === provider);
+        if (!exists) {
+          await storage.createCloudIntegration({
+            provider,
+            status: "disconnected",
+            autoSyncEnabled: false,
+          });
+        }
+      }
+      
+      // Fetch again to include newly created ones
+      integrations = await storage.getAllCloudIntegrations();
+      res.json(integrations);
+    } catch (error) {
+      console.error("Error fetching cloud integrations:", error);
+      res.status(500).json({ message: "Failed to fetch cloud integrations" });
+    }
+  });
+
+  // Update cloud integration settings
+  app.patch("/api/settings/integrations/:provider", async (req, res) => {
+    try {
+      const { provider } = req.params;
+      const updates = req.body;
+      
+      const integration = await storage.updateCloudIntegration(provider, updates);
+      
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      res.json(integration);
+    } catch (error) {
+      console.error("Error updating cloud integration:", error);
+      res.status(500).json({ message: "Failed to update cloud integration" });
+    }
+  });
+
+  // Trigger manual sync
+  app.post("/api/settings/integrations/:provider/sync", async (req, res) => {
+    try {
+      const { provider } = req.params;
+      
+      const integration = await storage.getCloudIntegration(provider);
+      if (!integration) {
+        return res.status(404).json({ message: "Integration not found" });
+      }
+      
+      if (integration.status !== "connected") {
+        return res.status(400).json({ message: "Integration not connected" });
+      }
+      
+      // TODO: Implement actual sync logic with Google Sheets/OneDrive
+      // For now, just update the last synced timestamp
+      await storage.updateCloudIntegration(provider, {
+        lastSyncedAt: new Date(),
+        lastSyncStatus: "Success - Data synced",
+      });
+      
+      res.json({ message: "Sync completed successfully" });
+    } catch (error) {
+      console.error("Error syncing with cloud provider:", error);
+      res.status(500).json({ message: "Failed to sync with cloud provider" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

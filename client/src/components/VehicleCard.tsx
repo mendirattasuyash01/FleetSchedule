@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import ServiceStatusBadge, { ServiceStatus } from "./ServiceStatusBadge";
-import { Eye, Edit } from "lucide-react";
+import { Eye, Edit, Trash2 } from "lucide-react";
 
 export interface VehicleService {
   type: string;
@@ -22,9 +22,10 @@ interface VehicleCardProps {
   vehicle: Vehicle;
   onViewDetails: (vehicle: Vehicle) => void;
   onUpdateHours: (vehicle: Vehicle) => void;
+  onDelete?: (vehicleId: string) => void;
 }
 
-export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours }: VehicleCardProps) {
+export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours, onDelete }: VehicleCardProps) {
   const overallStatus: ServiceStatus = 
     vehicle.services.some(s => s.status === "overdue") ? "overdue" :
     vehicle.services.some(s => s.status === "dueSoon") ? "dueSoon" : "ok";
@@ -93,6 +94,16 @@ export default function VehicleCard({ vehicle, onViewDetails, onUpdateHours }: V
             <Edit className="h-4 w-4 mr-1" />
             Update
           </Button>
+          {onDelete && (
+            <Button 
+              variant="outline" 
+              size="icon"
+              onClick={() => onDelete(vehicle.id)}
+              data-testid={`button-delete-${vehicle.id}`}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

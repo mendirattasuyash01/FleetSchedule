@@ -229,9 +229,10 @@ export const updateServiceRecordSchema = z.object({
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({
-  id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  id: z.string().optional(),
 });
 
 export const insertTyreSchema = createInsertSchema(tyres).omit({

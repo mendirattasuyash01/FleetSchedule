@@ -17,7 +17,7 @@ export function BatteryAnalyticsDashboard({ selectedSiteId }: BatteryAnalyticsDa
   const { data: timeSeries = [], isLoading: isLoadingTimeSeries } = useBatteryTimeSeries(trendPeriod, selectedSiteId);
   const { data: categoryStats = [], isLoading: isLoadingCategories } = useBatteryCategoryStats(selectedSiteId);
   const { data: insights, isLoading: isLoadingInsights } = useBatteryInsights(selectedSiteId);
-  const { data: stats } = useBatteryStats(selectedSiteId);
+  const { data: stats, isLoading: isLoadingStats } = useBatteryStats(selectedSiteId);
 
   const totalReplacements = categoryStats.reduce((sum, cat) => sum + cat.totalReplacements, 0);
   const totalVehicles = categoryStats.reduce((sum, cat) => sum + cat.vehicleCount, 0);
@@ -159,13 +159,15 @@ export function BatteryAnalyticsDashboard({ selectedSiteId }: BatteryAnalyticsDa
       </div>
 
       {/* Age Distribution */}
-      {stats && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Age Distribution</CardTitle>
-            <CardDescription>Batteries grouped by fitting age</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Card>
+        <CardHeader>
+          <CardTitle>Age Distribution</CardTitle>
+          <CardDescription>Batteries grouped by fitting age</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingStats ? (
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground">Loading...</div>
+          ) : stats && stats.labels ? (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={[
                 { name: stats.labels.recent, count: stats.recent },
@@ -179,9 +181,11 @@ export function BatteryAnalyticsDashboard({ selectedSiteId }: BatteryAnalyticsDa
                 <Bar dataKey="count" fill="hsl(var(--primary))" />
               </BarChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      )}
+          ) : (
+            <div className="h-[300px] flex items-center justify-center text-muted-foreground">No data available</div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Insights */}
       {insights && !isLoadingInsights && (

@@ -230,16 +230,16 @@ export default function Batteries() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       <div className="bg-gradient-to-br from-primary/5 via-background to-accent/5 border-b shadow-sm">
-        <div className="container mx-auto px-6 py-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
             <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3" data-testid="text-page-title">
-                <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
-                  <BatteryIcon className="h-6 w-6" />
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold flex items-center gap-2 sm:gap-3" data-testid="text-page-title">
+                <div className="bg-primary text-primary-foreground p-1.5 sm:p-2 rounded-lg shadow-md">
+                  <BatteryIcon className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
                 </div>
                 Battery Management
               </h1>
-              <p className="text-muted-foreground mt-2 text-sm">
+              <p className="text-muted-foreground mt-1.5 sm:mt-2 text-xs sm:text-sm">
                 Track and manage battery replacements for your fleet
               </p>
             </div>
@@ -304,15 +304,15 @@ export default function Batteries() {
         </div>
       </div>
 
-      <div className="container mx-auto px-6 py-6 space-y-6">
+      <div className="container mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
         {/* Add Battery Form */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+              <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
               Add New Battery
             </CardTitle>
-            <CardDescription>Enter battery details and fitting information (at least one battery number required)</CardDescription>
+            <CardDescription className="text-xs sm:text-sm">Enter battery details and fitting information (at least one battery number required)</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -414,15 +414,15 @@ export default function Batteries() {
         {/* Search and List */}
         <Card>
           <CardHeader>
-            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+            <div className="flex flex-col md:flex-row gap-3 sm:gap-4 items-start md:items-center justify-between">
               <div>
-                <CardTitle>Battery Records</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-base sm:text-lg">Battery Records</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">
                   {filteredBatteries.length} of {batteries.length} batteries
                 </CardDescription>
               </div>
               <div className="relative w-full md:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search batteries..."
                   value={searchQuery}

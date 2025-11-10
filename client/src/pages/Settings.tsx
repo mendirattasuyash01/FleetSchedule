@@ -429,11 +429,11 @@ export default function Settings() {
   }
 
   return (
-    <div className="container mx-auto px-6 py-8">
-      <div className="max-w-4xl space-y-8">
+    <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div className="max-w-4xl space-y-6 sm:space-y-8">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-settings-title">Settings</h1>
-          <p className="text-muted-foreground mt-2">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold" data-testid="text-settings-title">Settings</h1>
+          <p className="text-muted-foreground mt-1.5 sm:mt-2 text-xs sm:text-sm">
             Manage your account and cloud storage integrations
           </p>
         </div>
@@ -441,7 +441,7 @@ export default function Settings() {
         <Separator />
 
         <section>
-          <h2 className="text-2xl font-semibold mb-4">Cloud Integrations</h2>
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold mb-3 sm:mb-4">Cloud Integrations</h2>
           <p className="text-sm text-muted-foreground mb-6">
             Connect your cloud storage accounts to automatically sync vehicle data. Your data stays secure and is only accessed when you initiate a sync.
           </p>
@@ -468,8 +468,8 @@ export default function Settings() {
         {isOwner && (
           <>
             <section>
-              <h2 className="text-2xl font-semibold mb-4">Site Management</h2>
-              <p className="text-sm text-muted-foreground mb-6">
+              <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold mb-3 sm:mb-4">Site Management</h2>
+              <p className="text-xs sm:text-sm text-muted-foreground mb-4 sm:mb-6">
                 Manage your organization's sites and locations
               </p>
               <SiteManagement />
@@ -480,7 +480,7 @@ export default function Settings() {
         )}
 
         <section>
-          <h2 className="text-2xl font-semibold mb-4">Data Management</h2>
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold mb-3 sm:mb-4">Data Management</h2>
           <p className="text-sm text-muted-foreground mb-6">
             Quick access to import and export your vehicle data
           </p>
@@ -504,15 +504,15 @@ export default function Settings() {
         <Separator />
 
         <section>
-          <h2 className="text-2xl font-semibold mb-4">Vehicle Categories</h2>
-          <p className="text-sm text-muted-foreground mb-6">
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-semibold mb-3 sm:mb-4">Vehicle Categories</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground mb-4 sm:mb-6">
             Manage the categories available for your fleet vehicles
           </p>
 
           <Card className="mb-4">
             <CardHeader>
-              <CardTitle className="text-lg">Add New Category</CardTitle>
-              <CardDescription>Create a custom category for your vehicles</CardDescription>
+              <CardTitle className="text-base sm:text-lg">Add New Category</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Create a custom category for your vehicles</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex flex-col md:flex-row gap-3">

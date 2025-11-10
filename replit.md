@@ -66,6 +66,33 @@ Preferred communication style: Simple, everyday language.
 - **Broadcasts**: All POST/PUT/DELETE endpoints broadcast changes to connected clients
 - **Cache Management**: TanStack Query automatically refetches data on WebSocket updates
 
+## AI Maintenance System (November 2025)
+- **Overview**: Automated error detection and intelligent fix suggestions using OpenAI GPT-4o-mini.
+- **Access Control**: Owner-only feature - accessible via dedicated "AI Maintenance" navigation link in sidebar.
+- **Error Monitoring**: 
+  - Global error middleware captures all server errors, database errors, and unhandled exceptions
+  - Error context includes: timestamp, severity, error type, stack trace, request details
+  - Errors automatically categorized as critical (data loss, security issues, app unavailability) or non-critical
+- **AI Analysis**: 
+  - Each error is analyzed by GPT-4o-mini to determine root cause and suggested fix
+  - AI provides confidence score (0-100%) for its analysis
+  - Auto-fix: Non-critical errors with >70% confidence are automatically fixed
+  - Manual review: Critical errors or low-confidence suggestions require owner approval
+- **Dashboard Features**:
+  - Error overview with pending, analyzed, and resolved counts
+  - Detailed error cards showing severity, type, message, and AI analysis
+  - Actions: Apply fix, Reject fix (with reason), Ignore error
+  - Complete error details including stack trace and context in dialog view
+  - Status tracking: pending → analyzed → fixed/ignored
+- **Database Tables**: `error_events` (error details), `ai_analyses` (AI-generated fixes)
+- **API Endpoints**: All protected with owner-only middleware
+  - GET `/api/ai/errors` - List all errors with analyses
+  - GET `/api/ai/errors/:id` - Get error details
+  - POST `/api/ai/errors/:id/ignore` - Mark error as ignored
+  - POST `/api/ai/analyses/:id/apply` - Apply suggested fix
+  - POST `/api/ai/analyses/:id/reject` - Reject fix with reason
+- **Integration**: Uses Replit AI Integrations (keyless OpenAI access via `AI_INTEGRATIONS_OPENAI_API_KEY`)
+
 ## External Dependencies
 - **Database Service**: Neon PostgreSQL.
 - **UI Libraries**: Radix UI primitives, Lucide React (icons), date-fns.
@@ -73,3 +100,4 @@ Preferred communication style: Simple, everyday language.
 - **Form Handling**: React Hook Form, Zod, @hookform/resolvers.
 - **Authentication**: Replit Auth.
 - **Real-Time**: WebSocket (ws), cookie parsing for WebSocket auth.
+- **AI Integration**: OpenAI (GPT-4o-mini) via Replit AI Integrations for error analysis and auto-fix suggestions.

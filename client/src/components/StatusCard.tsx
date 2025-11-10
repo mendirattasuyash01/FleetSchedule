@@ -21,13 +21,13 @@ export default function StatusCard({ title, value, icon: Icon, iconColor, descri
       data-testid={`card-${title.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={`h-4 w-4 ${iconColor}`} />
+        <CardTitle className="text-xs sm:text-sm font-medium">{title}</CardTitle>
+        <Icon className={`h-3 w-3 sm:h-4 sm:w-4 ${iconColor}`} />
       </CardHeader>
       <CardContent>
-        <div className="text-3xl font-bold font-mono" data-testid={`text-${title.toLowerCase().replace(/\s+/g, '-')}-count`}>{value}</div>
+        <div className="text-2xl sm:text-3xl font-bold font-mono" data-testid={`text-${title.toLowerCase().replace(/\s+/g, '-')}-count`}>{value}</div>
         {description && (
-          <p className="text-xs text-muted-foreground mt-1">{description}</p>
+          <p className="text-[10px] sm:text-xs text-muted-foreground mt-1">{description}</p>
         )}
       </CardContent>
     </Card>

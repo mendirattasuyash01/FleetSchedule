@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag, Circle, Battery } from "lucide-react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag, Circle, Battery, ChevronDown, ChevronRight } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -50,6 +50,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -112,6 +125,100 @@ type AddVehicleFormValues = z.infer<typeof addVehicleFormSchema>;
 
 type StatusFilter = "all" | "ok" | "dueSoon" | "overdue";
 
+type ConsumableDetail = {
+  tyreId?: string;
+  batteryId?: string;
+  newTyreNo?: string | null;
+  oldTyreNo?: string | null;
+  newBatteryNo?: string | null;
+  oldBatteryNo?: string | null;
+  fittingDate: string;
+  purchaseDate?: string | null;
+  category: string;
+  vehicleId: string;
+  vehicleDbId: string;
+};
+
+function ConsumableSection({ 
+  title, 
+  count, 
+  description, 
+  items, 
+  type, 
+  statusColor 
+}: { 
+  title: string; 
+  count: number; 
+  description: string; 
+  items: ConsumableDetail[]; 
+  type: 'tyre' | 'battery'; 
+  statusColor: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const Icon = type === 'tyre' ? Circle : Battery;
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <div className="border rounded-md">
+        <CollapsibleTrigger className="w-full" data-testid={`button-toggle-${type}-${title.toLowerCase()}`}>
+          <div className="flex items-center justify-between p-4 hover-elevate active-elevate-2">
+            <div className="flex items-center gap-3">
+              <Icon className={`h-5 w-5 ${statusColor}`} />
+              <div className="text-left">
+                <div className="font-semibold">{title}</div>
+                <div className="text-sm text-muted-foreground">{description}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-2xl font-bold">{count}</div>
+              {isOpen ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+            </div>
+          </div>
+        </CollapsibleTrigger>
+        
+        <CollapsibleContent>
+          {items.length > 0 ? (
+            <div className="border-t">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Vehicle ID</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>{type === 'tyre' ? 'New Tyre' : 'New Battery'}</TableHead>
+                    <TableHead>{type === 'tyre' ? 'Old Tyre' : 'Old Battery'}</TableHead>
+                    <TableHead>Fitting Date</TableHead>
+                    <TableHead>Purchase Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => {
+                    const key = type === 'tyre' ? item.tyreId : item.batteryId;
+                    return (
+                      <TableRow key={key} data-testid={`row-${type}-${item.vehicleId}`}>
+                        <TableCell className="font-medium">{item.vehicleId}</TableCell>
+                        <TableCell>{item.category}</TableCell>
+                        <TableCell>{type === 'tyre' ? (item.newTyreNo || '-') : (item.newBatteryNo || '-')}</TableCell>
+                        <TableCell>{type === 'tyre' ? (item.oldTyreNo || '-') : (item.oldBatteryNo || '-')}</TableCell>
+                        <TableCell>{item.fittingDate ? new Date(item.fittingDate).toLocaleDateString() : '-'}</TableCell>
+                        <TableCell>{item.purchaseDate ? new Date(item.purchaseDate).toLocaleDateString() : '-'}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="p-4 text-center text-muted-foreground border-t">
+              No {type}s in this category
+            </div>
+          )}
+        </CollapsibleContent>
+      </div>
+    </Collapsible>
+  );
+}
+
 export default function Dashboard() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
@@ -165,6 +272,22 @@ export default function Dashboard() {
     ranges: { recent: string; medium: string; old: string };
   }>({
     queryKey: ["/api/batteries/stats", { siteId: selectedSiteId }],
+  });
+
+  const { data: tyreDetails, isLoading: tyresLoading, isError: tyresError } = useQuery<{
+    recent: ConsumableDetail[];
+    medium: ConsumableDetail[];
+    old: ConsumableDetail[];
+  }>({
+    queryKey: ["/api/tyres/details", { siteId: selectedSiteId }],
+  });
+
+  const { data: batteryDetails, isLoading: batteriesLoading, isError: batteriesError } = useQuery<{
+    recent: ConsumableDetail[];
+    medium: ConsumableDetail[];
+    old: ConsumableDetail[];
+  }>({
+    queryKey: ["/api/batteries/details", { siteId: selectedSiteId }],
   });
 
   const vehicles = useMemo(() => 
@@ -572,73 +695,87 @@ export default function Dashboard() {
           />
         </div>
 
-        {(tyreStats || batteryStats) && (
+        <div className="pt-8">
+          <h2 className="text-xl font-semibold mb-4">Fleet Consumables</h2>
+        </div>
+
+        {tyresLoading || batteriesLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading consumables data...
+          </div>
+        ) : tyresError || batteriesError ? (
+          <div className="text-center py-8 text-destructive">
+            Failed to load consumables data. Please try again.
+          </div>
+        ) : (
           <>
-            <div className="pt-8">
-              <h2 className="text-xl font-semibold mb-4">Fleet Consumables</h2>
-            </div>
-            
-            {tyreStats && (
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-3">Tyre Replacements ({tyreStats.total} total)</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <StatusCard 
-                    title="Recent" 
-                    value={tyreStats.recent} 
-                    icon={Circle} 
-                    iconColor="text-service-ok"
-                    description={tyreStats.ranges.recent}
-                    data-testid="card-tyres-recent"
-                  />
-                  <StatusCard 
-                    title="Medium" 
-                    value={tyreStats.medium} 
-                    icon={Circle} 
-                    iconColor="text-service-dueSoon"
-                    description={tyreStats.ranges.medium}
-                    data-testid="card-tyres-medium"
-                  />
-                  <StatusCard 
-                    title="Old" 
-                    value={tyreStats.old} 
-                    icon={Circle} 
-                    iconColor="text-service-overdue"
-                    description={tyreStats.ranges.old}
-                    data-testid="card-tyres-old"
-                  />
-                </div>
+            {tyreDetails && (
+              <div className="space-y-4">
+                <h3 className="text-sm font-medium text-muted-foreground">
+                  Tyre Replacements ({(tyreDetails.recent?.length || 0) + (tyreDetails.medium?.length || 0) + (tyreDetails.old?.length || 0)} total)
+                </h3>
+                
+                <ConsumableSection
+                  title="Recent"
+                  count={tyreDetails.recent?.length || 0}
+                  description="Within 1 month"
+                  items={tyreDetails.recent || []}
+                  type="tyre"
+                  statusColor="text-service-ok"
+                />
+                
+                <ConsumableSection
+                  title="Medium"
+                  count={tyreDetails.medium?.length || 0}
+                  description="1-6 months ago"
+                  items={tyreDetails.medium || []}
+                  type="tyre"
+                  statusColor="text-service-dueSoon"
+                />
+                
+                <ConsumableSection
+                  title="Old"
+                  count={tyreDetails.old?.length || 0}
+                  description="Over 6 months ago"
+                  items={tyreDetails.old || []}
+                  type="tyre"
+                  statusColor="text-service-overdue"
+                />
               </div>
             )}
             
-            {batteryStats && (
-              <div>
-                <h3 className="text-sm font-medium text-muted-foreground mb-3">Battery Replacements ({batteryStats.total} total)</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <StatusCard 
-                    title="Recent" 
-                    value={batteryStats.recent} 
-                    icon={Battery} 
-                    iconColor="text-service-ok"
-                    description={batteryStats.ranges.recent}
-                    data-testid="card-batteries-recent"
-                  />
-                  <StatusCard 
-                    title="Medium" 
-                    value={batteryStats.medium} 
-                    icon={Battery} 
-                    iconColor="text-service-dueSoon"
-                    description={batteryStats.ranges.medium}
-                    data-testid="card-batteries-medium"
-                  />
-                  <StatusCard 
-                    title="Old" 
-                    value={batteryStats.old} 
-                    icon={Battery} 
-                    iconColor="text-service-overdue"
-                    description={batteryStats.ranges.old}
-                    data-testid="card-batteries-old"
-                  />
-                </div>
+            {batteryDetails && (
+              <div className="space-y-4 mt-8">
+                <h3 className="text-sm font-medium text-muted-foreground">
+                  Battery Replacements ({(batteryDetails.recent?.length || 0) + (batteryDetails.medium?.length || 0) + (batteryDetails.old?.length || 0)} total)
+                </h3>
+                
+                <ConsumableSection
+                  title="Recent"
+                  count={batteryDetails.recent?.length || 0}
+                  description="Within 1 month"
+                  items={batteryDetails.recent || []}
+                  type="battery"
+                  statusColor="text-service-ok"
+                />
+                
+                <ConsumableSection
+                  title="Medium"
+                  count={batteryDetails.medium?.length || 0}
+                  description="1-6 months ago"
+                  items={batteryDetails.medium || []}
+                  type="battery"
+                  statusColor="text-service-dueSoon"
+                />
+                
+                <ConsumableSection
+                  title="Old"
+                  count={batteryDetails.old?.length || 0}
+                  description="Over 6 months ago"
+                  items={batteryDetails.old || []}
+                  type="battery"
+                  statusColor="text-service-overdue"
+                />
               </div>
             )}
           </>

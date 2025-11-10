@@ -1126,6 +1126,44 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
+  app.get("/api/tyres/details", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      
+      const siteFilter = buildSiteFilter(scope);
+      const result = await db.select({
+        tyreId: tyres.id,
+        newTyreNo: tyres.newTyreNo,
+        oldTyreNo: tyres.oldTyreNo,
+        fittingDate: tyres.fittingDate,
+        purchaseDate: tyres.purchaseDate,
+        category: tyres.category,
+        vehicleId: vehicles.vehicleId,
+        vehicleDbId: vehicles.id,
+      })
+      .from(tyres)
+      .leftJoin(vehicles, eq(tyres.vehicleId, vehicles.id))
+      .where(siteFilter)
+      .orderBy(desc(tyres.fittingDate));
+
+      const now = new Date();
+      const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+      const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+
+      const grouped = {
+        recent: result.filter(t => new Date(t.fittingDate) >= oneMonthAgo),
+        medium: result.filter(t => new Date(t.fittingDate) < oneMonthAgo && new Date(t.fittingDate) >= sixMonthsAgo),
+        old: result.filter(t => new Date(t.fittingDate) < sixMonthsAgo),
+      };
+
+      res.json(grouped);
+    } catch (error) {
+      console.error("Error fetching tyre details:", error);
+      res.status(500).json({ message: "Failed to fetch tyre details" });
+    }
+  });
+
   app.post("/api/tyres", isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertTyreSchema.safeParse(req.body);
@@ -1350,6 +1388,44 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     } catch (error) {
       console.error("Error fetching battery stats:", error);
       res.status(500).json({ message: "Failed to fetch battery statistics" });
+    }
+  });
+
+  app.get("/api/batteries/details", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      
+      const siteFilter = buildSiteFilter(scope);
+      const result = await db.select({
+        batteryId: batteries.id,
+        newBatteryNo: batteries.newBatteryNo,
+        oldBatteryNo: batteries.oldBatteryNo,
+        fittingDate: batteries.fittingDate,
+        purchaseDate: batteries.purchaseDate,
+        category: batteries.category,
+        vehicleId: vehicles.vehicleId,
+        vehicleDbId: vehicles.id,
+      })
+      .from(batteries)
+      .leftJoin(vehicles, eq(batteries.vehicleId, vehicles.id))
+      .where(siteFilter)
+      .orderBy(desc(batteries.fittingDate));
+
+      const now = new Date();
+      const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+      const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+
+      const grouped = {
+        recent: result.filter(b => new Date(b.fittingDate) >= oneMonthAgo),
+        medium: result.filter(b => new Date(b.fittingDate) < oneMonthAgo && new Date(b.fittingDate) >= sixMonthsAgo),
+        old: result.filter(b => new Date(b.fittingDate) < sixMonthsAgo),
+      };
+
+      res.json(grouped);
+    } catch (error) {
+      console.error("Error fetching battery details:", error);
+      res.status(500).json({ message: "Failed to fetch battery details" });
     }
   });
 

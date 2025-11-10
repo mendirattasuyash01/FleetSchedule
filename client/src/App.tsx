@@ -17,6 +17,7 @@ import Maintenance from "@/pages/Maintenance";
 import { useAuth } from "@/hooks/useAuth";
 import { SiteProvider } from "@/contexts/SiteContext";
 import { SiteSelector } from "@/components/SiteSelector";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 function Router() {
   return (
@@ -51,6 +52,7 @@ function App() {
 
 function AuthenticatedLayout({ style }: { style: any }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const isMobile = useIsMobile();
 
   if (isLoading || !isAuthenticated) {
     return <Router />;
@@ -61,22 +63,30 @@ function AuthenticatedLayout({ style }: { style: any }) {
   };
 
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
+    <SidebarProvider 
+      style={style as React.CSSProperties}
+      defaultOpen={!isMobile}
+    >
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex items-center justify-between border-b p-4 gap-4">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <div className="flex items-center gap-4">
+          <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b p-3 sm:p-4 gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <h1 className="font-semibold text-sm sm:text-base">SKY Fleet</h1>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
               <SiteSelector />
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleLogout}
                 data-testid="button-logout"
+                className="text-xs sm:text-sm"
               >
-                <LogOut className="h-4 w-4 mr-2" />
-                Log Out
+                <LogOut className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+                <span className="hidden xs:inline">Log Out</span>
+                <span className="xs:hidden">Out</span>
               </Button>
             </div>
           </header>

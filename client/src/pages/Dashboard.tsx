@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag, Circle, Battery, ChevronDown, ChevronRight } from "lucide-react";
+import { Truck, CheckCircle, AlertTriangle, XCircle, Search, Plus, Upload, Download, Trash2, FileDown, Tag, Circle, Battery, ChevronDown, ChevronRight, MoreVertical } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import StatusCard from "@/components/StatusCard";
@@ -187,8 +187,8 @@ function ConsumableSection({
         
         <CollapsibleContent>
           {items.length > 0 ? (
-            <div className="border-t">
-              <Table>
+            <div className="border-t overflow-x-auto">
+              <Table className="min-w-[600px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Vehicle ID</TableHead>
@@ -572,94 +572,163 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background">
       <div className="bg-gradient-to-br from-primary/5 via-background to-accent/5 border-b shadow-sm">
-        <div className="container mx-auto px-6 py-8">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3" data-testid="text-page-title">
-                <div className="bg-primary text-primary-foreground p-2 rounded-lg shadow-md">
-                  <Truck className="h-6 w-6" />
+        <div className="container mx-auto px-3 sm:px-6 py-4 sm:py-8">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 mb-4">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold flex items-center gap-2 sm:gap-3" data-testid="text-page-title">
+                <div className="bg-primary text-primary-foreground p-1.5 sm:p-2 rounded-lg shadow-md flex-shrink-0">
+                  <Truck className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
                 </div>
-                SKY Fleet Management Service
+                <span className="truncate">SKY Fleet Management Service</span>
               </h1>
-              <p className="text-muted-foreground mt-2 text-sm">
+              <p className="text-muted-foreground mt-1 sm:mt-2 text-xs sm:text-sm">
                 Monitor and manage service schedules for your entire fleet
               </p>
             </div>
-            <div className="flex gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+            <div className="flex gap-2 flex-shrink-0 flex-wrap sm:flex-nowrap">
+              <div className="hidden md:flex gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      data-testid="button-download-template"
+                    >
+                      <FileDown className="h-4 w-4 mr-2" />
+                      <span className="hidden lg:inline">Download Template</span>
+                      <span className="lg:hidden">Template</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem 
+                      onClick={() => handleDownloadTemplate('csv')}
+                      data-testid="menu-item-template-csv"
+                    >
+                      CSV Template
+                    </DropdownMenuItem>
+                    <DropdownMenuItem 
+                      onClick={() => handleDownloadTemplate('excel')}
+                      data-testid="menu-item-template-excel"
+                    >
+                      Excel Template
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {isOwner && (
                   <Button 
                     variant="outline" 
-                    size="default"
-                    data-testid="button-download-template"
+                    size="sm"
+                    onClick={handleExport}
+                    data-testid="button-export-csv"
                   >
-                    <FileDown className="h-4 w-4 mr-2" />
-                    Download Template
+                    <Download className="h-4 w-4 mr-2" />
+                    Export
+                  </Button>
+                )}
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={importVehiclesMutation.isPending}
+                  data-testid="button-import-csv"
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  {importVehiclesMutation.isPending ? "Importing..." : "Import"}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv,.xls,.xlsx"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  data-testid="input-file-upload"
+                />
+                {isOwner && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setCreateCategoryDialogOpen(true)}
+                    data-testid="button-create-category"
+                  >
+                    <Tag className="h-4 w-4 mr-2" />
+                    <span className="hidden lg:inline">Create Category</span>
+                    <span className="lg:hidden">Category</span>
+                  </Button>
+                )}
+              </div>
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild className="md:hidden">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    data-testid="button-actions-menu"
+                  >
+                    <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent>
+                <DropdownMenuContent align="end">
                   <DropdownMenuItem 
                     onClick={() => handleDownloadTemplate('csv')}
-                    data-testid="menu-item-template-csv"
+                    data-testid="menu-item-template-csv-mobile"
                   >
+                    <FileDown className="h-4 w-4 mr-2" />
                     CSV Template
                   </DropdownMenuItem>
                   <DropdownMenuItem 
                     onClick={() => handleDownloadTemplate('excel')}
-                    data-testid="menu-item-template-excel"
+                    data-testid="menu-item-template-excel-mobile"
                   >
+                    <FileDown className="h-4 w-4 mr-2" />
                     Excel Template
                   </DropdownMenuItem>
+                  {isOwner && (
+                    <DropdownMenuItem 
+                      onClick={handleExport}
+                      data-testid="menu-item-export-mobile"
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Export Data
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem 
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={importVehiclesMutation.isPending}
+                    data-testid="menu-item-import-mobile"
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    {importVehiclesMutation.isPending ? "Importing..." : "Import Data"}
+                  </DropdownMenuItem>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.xls,.xlsx"
+                    onChange={handleFileSelect}
+                    className="hidden"
+                    data-testid="input-file-upload"
+                  />
+                  {isOwner && (
+                    <DropdownMenuItem 
+                      onClick={() => setCreateCategoryDialogOpen(true)}
+                      data-testid="menu-item-create-category-mobile"
+                    >
+                      <Tag className="h-4 w-4 mr-2" />
+                      Create Category
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {isOwner && (
-                <Button 
-                  variant="outline" 
-                  size="default"
-                  onClick={handleExport}
-                  data-testid="button-export-csv"
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Export
-                </Button>
-              )}
-              <Button 
-                variant="outline" 
-                size="default"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={importVehiclesMutation.isPending}
-                data-testid="button-import-csv"
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                {importVehiclesMutation.isPending ? "Importing..." : "Import"}
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".csv,.xls,.xlsx"
-                onChange={handleFileSelect}
-                className="hidden"
-                data-testid="input-file-upload"
-              />
-              {isOwner && (
-                <Button 
-                  variant="outline" 
-                  size="default"
-                  onClick={() => setCreateCategoryDialogOpen(true)}
-                  data-testid="button-create-category"
-                >
-                  <Tag className="h-4 w-4 mr-2" />
-                  Create Category
-                </Button>
-              )}
+              
               <Button 
                 variant="default" 
-                size="default"
+                size="sm"
                 onClick={() => setAddDialogOpen(true)}
                 data-testid="button-add-vehicle"
+                className="flex-1 sm:flex-initial"
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Add Vehicle
+                <span className="hidden xs:inline">Add Vehicle</span>
+                <span className="xs:hidden">Add</span>
               </Button>
             </div>
           </div>
@@ -667,17 +736,20 @@ export default function Dashboard() {
       </div>
 
       <Tabs value={selectedTab} onValueChange={(v) => setSelectedTab(v as 'fleet' | 'tyres' | 'batteries')}>
-        <div className="container mx-auto px-6 pt-4">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
-            <TabsTrigger value="fleet" data-testid="tab-fleet">Fleet Overview</TabsTrigger>
-            <TabsTrigger value="tyres" data-testid="tab-tyres">Tyres</TabsTrigger>
-            <TabsTrigger value="batteries" data-testid="tab-batteries">Batteries</TabsTrigger>
+        <div className="container mx-auto px-3 sm:px-6 pt-3 sm:pt-4">
+          <TabsList className="grid w-full max-w-md grid-cols-3 text-xs sm:text-sm">
+            <TabsTrigger value="fleet" data-testid="tab-fleet" className="text-xs sm:text-sm">
+              <span className="hidden xs:inline">Fleet Overview</span>
+              <span className="xs:hidden">Fleet</span>
+            </TabsTrigger>
+            <TabsTrigger value="tyres" data-testid="tab-tyres" className="text-xs sm:text-sm">Tyres</TabsTrigger>
+            <TabsTrigger value="batteries" data-testid="tab-batteries" className="text-xs sm:text-sm">Batteries</TabsTrigger>
           </TabsList>
         </div>
 
         <TabsContent value="fleet">
-      <div className="container mx-auto px-6 py-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="container mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatusCard 
             title="Total Vehicles" 
             value={totalVehicles} 
@@ -847,11 +919,11 @@ export default function Dashboard() {
       </div>
       </TabsContent>
 
-      <TabsContent value="tyres" className="container mx-auto px-6 py-6">
+      <TabsContent value="tyres" className="container mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <TyreAnalyticsDashboard selectedSiteId={selectedSiteId} />
       </TabsContent>
 
-      <TabsContent value="batteries" className="container mx-auto px-6 py-6">
+      <TabsContent value="batteries" className="container mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <BatteryAnalyticsDashboard selectedSiteId={selectedSiteId} />
       </TabsContent>
       </Tabs>

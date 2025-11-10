@@ -25,23 +25,23 @@ export function TyreAnalyticsDashboard({ selectedSiteId }: TyreAnalyticsDashboar
   const recentReplacements = categoryStats.reduce((sum, cat) => sum + cat.recentReplacements, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-3xl font-bold tracking-tight" data-testid="text-tyre-analytics-title">Tyre Analytics</h2>
-        <p className="text-muted-foreground">Track tyre replacements, patterns, and insights across your fleet</p>
+        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight" data-testid="text-tyre-analytics-title">Tyre Analytics</h2>
+        <p className="text-xs sm:text-sm text-muted-foreground">Track tyre replacements, patterns, and insights across your fleet</p>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Replacements</CardTitle>
-            <Package className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-xs sm:text-sm font-medium">Total Replacements</CardTitle>
+            <Package className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-total-replacements">{totalReplacements}</div>
-            <p className="text-xs text-muted-foreground">Across all vehicles</p>
+            <div className="text-lg sm:text-2xl font-bold" data-testid="text-total-replacements">{totalReplacements}</div>
+            <p className="text-[10px] sm:text-xs text-muted-foreground">Across all vehicles</p>
           </CardContent>
         </Card>
 
@@ -82,17 +82,17 @@ export function TyreAnalyticsDashboard({ selectedSiteId }: TyreAnalyticsDashboar
       </div>
 
       {/* Charts Row */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
         {/* Time Series Chart */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Replacement Trend</CardTitle>
-                <CardDescription>Daily tyre replacements over time</CardDescription>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+              <div className="min-w-0">
+                <CardTitle className="text-base sm:text-lg">Replacement Trend</CardTitle>
+                <CardDescription className="text-xs sm:text-sm">Daily tyre replacements over time</CardDescription>
               </div>
               <Select value={String(trendPeriod)} onValueChange={(v) => setTrendPeriod(Number(v))}>
-                <SelectTrigger className="w-32" data-testid="select-trend-period">
+                <SelectTrigger className="w-full sm:w-32" data-testid="select-trend-period">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -105,11 +105,23 @@ export function TyreAnalyticsDashboard({ selectedSiteId }: TyreAnalyticsDashboar
           </CardHeader>
           <CardContent>
             {isLoadingTimeSeries ? (
-              <div className="h-80 flex items-center justify-center text-muted-foreground">Loading...</div>
+              <div className="h-48 sm:h-64 lg:h-80 flex items-center justify-center text-muted-foreground text-xs sm:text-sm">Loading...</div>
             ) : timeSeries.length === 0 ? (
-              <div className="h-80 flex items-center justify-center text-muted-foreground">No data available</div>
+              <div className="h-48 sm:h-64 lg:h-80 flex items-center justify-center text-muted-foreground text-xs sm:text-sm">No data available</div>
             ) : (
-              <ResponsiveContainer width="100%" height={320}>
+              <ResponsiveContainer width="100%" height={240} className="sm:hidden">
+                <LineChart data={timeSeries}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="date" className="text-[10px]" />
+                  <YAxis className="text-[10px]" />
+                  <Tooltip contentStyle={{ fontSize: '12px' }} />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Line type="monotone" dataKey="count" stroke="hsl(var(--primary))" name="Replacements" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+            {!isLoadingTimeSeries && timeSeries.length > 0 && (
+              <ResponsiveContainer width="100%" height={320} className="hidden sm:block">
                 <LineChart data={timeSeries}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                   <XAxis dataKey="date" className="text-xs" />

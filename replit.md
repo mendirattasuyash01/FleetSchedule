@@ -29,8 +29,10 @@ Preferred communication style: Simple, everyday language.
 - **Data Access**: Repository pattern (`DatabaseStorage` class) for abstracting database operations.
 
 ### Authentication & Authorization
-- **Authentication**: Replit Auth integration, sessions managed with `express-session` and `connect-pg-simple` stored in PostgreSQL.
-- **Role-Based Access Control**: Two roles (`owner`, `user`) enforced via backend middleware and influencing frontend UI.
+- **Authentication**: Replit Auth (OIDC) integration with professional landing page for unauthenticated users. Sessions managed with `express-session` and `connect-pg-simple` stored in PostgreSQL.
+- **Session Configuration** (November 2025): Fixed for cross-device compatibility with `sameSite: "none"` and `secure: true` cookies. 7-day session TTL with automatic site assignment for new users.
+- **Login/Logout Flow**: Hassle-free authentication with clear landing page, one-click login via Replit Auth (supports Google, GitHub, email), and proper logout redirect. `useAuth` hook properly handles 401 errors to prevent loading state issues.
+- **Role-Based Access Control**: Two roles (`owner`, `user`) enforced via backend middleware and influencing frontend UI. Owner determined by `OWNER_EMAIL` environment variable or first user registration.
 
 ### Multi-Site Architecture
 - **Overview**: Flat site architecture enabling companies to manage multiple locations with separate vehicle fleets, maintenance records, tyres, and batteries per site. Global site switching for owners, restricted access for users.

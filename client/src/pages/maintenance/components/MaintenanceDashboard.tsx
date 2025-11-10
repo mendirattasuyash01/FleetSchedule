@@ -58,15 +58,15 @@ export function MaintenanceDashboard({ onVehicleClick, selectedSiteId }: Mainten
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header with Vehicle Filter */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Maintenance Analytics</h2>
-          <p className="text-muted-foreground">Comprehensive insights into fleet maintenance costs and trends</p>
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Maintenance Analytics</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground">Comprehensive insights into fleet maintenance costs and trends</p>
         </div>
-        <div className="w-64">
-          <Label htmlFor="vehicle-filter" className="text-sm font-medium mb-2 block">Filter by Vehicle</Label>
+        <div className="w-full sm:w-64">
+          <Label htmlFor="vehicle-filter" className="text-xs sm:text-sm font-medium mb-2 block">Filter by Vehicle</Label>
           <Select value={vehicleFilter} onValueChange={setVehicleFilter}>
             <SelectTrigger id="vehicle-filter" data-testid="select-vehicle-filter">
               <SelectValue placeholder="All vehicles" />
@@ -87,7 +87,7 @@ export function MaintenanceDashboard({ onVehicleClick, selectedSiteId }: Mainten
       {stats && <OverviewKpis stats={stats} isLoading={isLoadingStats} />}
 
       {/* Charts Row - Responsive Grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-2">
         <CostTrendPanel
           timeSeries={timeSeries}
           selectedPeriod={trendPeriod}

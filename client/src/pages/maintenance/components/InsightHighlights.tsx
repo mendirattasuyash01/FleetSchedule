@@ -13,7 +13,7 @@ interface InsightHighlightsProps {
 export function InsightHighlights({ insights, onVehicleClick, isLoading }: InsightHighlightsProps) {
   if (isLoading) {
     return (
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
         {[...Array(3)].map((_, i) => (
           <Card key={i}>
             <CardHeader>
@@ -29,7 +29,7 @@ export function InsightHighlights({ insights, onVehicleClick, isLoading }: Insig
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
       {/* Top Cost Vehicles */}
       <Card>
         <CardHeader>

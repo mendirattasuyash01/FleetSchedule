@@ -1131,30 +1131,16 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       const siteId = req.query.siteId as string | undefined;
       const scope = buildSiteScope(req.user, siteId);
       
-      const siteFilter = buildSiteFilter(scope);
-      const result = await db.select({
-        tyreId: tyres.id,
-        newTyreNo: tyres.newTyreNo,
-        oldTyreNo: tyres.oldTyreNo,
-        fittingDate: tyres.fittingDate,
-        purchaseDate: tyres.purchaseDate,
-        category: tyres.category,
-        vehicleId: vehicles.vehicleId,
-        vehicleDbId: vehicles.id,
-      })
-      .from(tyres)
-      .leftJoin(vehicles, eq(tyres.vehicleId, vehicles.id))
-      .where(siteFilter)
-      .orderBy(desc(tyres.fittingDate));
+      const allTyres = await storage.getAllTyres(scope);
 
       const now = new Date();
       const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
       const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
 
       const grouped = {
-        recent: result.filter(t => new Date(t.fittingDate) >= oneMonthAgo),
-        medium: result.filter(t => new Date(t.fittingDate) < oneMonthAgo && new Date(t.fittingDate) >= sixMonthsAgo),
-        old: result.filter(t => new Date(t.fittingDate) < sixMonthsAgo),
+        recent: allTyres.filter(t => t.fittingDate && new Date(t.fittingDate) >= oneMonthAgo),
+        medium: allTyres.filter(t => t.fittingDate && new Date(t.fittingDate) < oneMonthAgo && new Date(t.fittingDate) >= sixMonthsAgo),
+        old: allTyres.filter(t => t.fittingDate && new Date(t.fittingDate) < sixMonthsAgo),
       };
 
       res.json(grouped);
@@ -1396,30 +1382,16 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       const siteId = req.query.siteId as string | undefined;
       const scope = buildSiteScope(req.user, siteId);
       
-      const siteFilter = buildSiteFilter(scope);
-      const result = await db.select({
-        batteryId: batteries.id,
-        newBatteryNo: batteries.newBatteryNo,
-        oldBatteryNo: batteries.oldBatteryNo,
-        fittingDate: batteries.fittingDate,
-        purchaseDate: batteries.purchaseDate,
-        category: batteries.category,
-        vehicleId: vehicles.vehicleId,
-        vehicleDbId: vehicles.id,
-      })
-      .from(batteries)
-      .leftJoin(vehicles, eq(batteries.vehicleId, vehicles.id))
-      .where(siteFilter)
-      .orderBy(desc(batteries.fittingDate));
+      const allBatteries = await storage.getAllBatteries(scope);
 
       const now = new Date();
       const oneMonthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
       const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
 
       const grouped = {
-        recent: result.filter(b => new Date(b.fittingDate) >= oneMonthAgo),
-        medium: result.filter(b => new Date(b.fittingDate) < oneMonthAgo && new Date(b.fittingDate) >= sixMonthsAgo),
-        old: result.filter(b => new Date(b.fittingDate) < sixMonthsAgo),
+        recent: allBatteries.filter(b => b.fittingDate && new Date(b.fittingDate) >= oneMonthAgo),
+        medium: allBatteries.filter(b => b.fittingDate && new Date(b.fittingDate) < oneMonthAgo && new Date(b.fittingDate) >= sixMonthsAgo),
+        old: allBatteries.filter(b => b.fittingDate && new Date(b.fittingDate) < sixMonthsAgo),
       };
 
       res.json(grouped);

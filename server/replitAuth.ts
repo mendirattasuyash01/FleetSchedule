@@ -52,7 +52,7 @@ function updateUserSession(
 
 async function upsertUser(
   claims: any,
-) {
+): Promise<string> {
   const ownerEmail = process.env.OWNER_EMAIL?.toLowerCase().trim();
   const userEmail = claims["email"]?.toLowerCase().trim();
   
@@ -75,6 +75,8 @@ async function upsertUser(
     profileImageUrl: claims["profile_image_url"],
     role,
   });
+  
+  return role;
 }
 
 export async function setupAuth(app: Express) {
@@ -89,9 +91,11 @@ export async function setupAuth(app: Express) {
     tokens: client.TokenEndpointResponse & client.TokenEndpointResponseHelpers,
     verified: passport.AuthenticateCallback
   ) => {
-    const user = {};
+    const user: any = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
+    const role = await upsertUser(tokens.claims());
+    user.role = role;
+    user.id = tokens.claims()["sub"];
     verified(null, user);
   };
 

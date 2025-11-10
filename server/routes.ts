@@ -7,6 +7,7 @@ import multer from "multer";
 import { Readable } from "stream";
 import * as XLSX from "xlsx";
 import { setupAuth, isAuthenticated, isOwner } from "./replitAuth";
+import { setupWebSocket, broadcast } from "./websocket";
 
 function buildSiteScope(user: any, siteId?: string): SiteScope {
   //  Ensure middleware has loaded site info
@@ -103,6 +104,22 @@ function buildSiteAccessContext(user: any, siteId?: string): SiteAccessContext {
 
 const DEFAULT_SITE_ID = "df22753d-785b-4883-bc26-b8337e1ebebd";
 
+// Helper function to notify clients of data changes
+function notifyChange(
+  resource: 'vehicles' | 'categories' | 'tyres' | 'batteries' | 'maintenance' | 'service_records' | 'sites',
+  action: 'create' | 'update' | 'delete',
+  siteId: string,
+  id?: string
+) {
+  broadcast({
+    type: 'data_updated',
+    resource,
+    action,
+    siteId,
+    id
+  });
+}
+
 // Configure multer for CSV and Excel uploads with security limits
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -129,6 +146,11 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  const server = createServer(app);
+  
+  // Note: WebSocket setup will happen after Vite setup in index.ts
+  // to avoid HMR hijacking the upgrade event
+  
   await setupAuth(app);
   
   // Register site-loading middleware for all authenticated routes
@@ -169,6 +191,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await storage.createUserSite({ userId, siteId: site.id });
       
+      notifyChange('sites', 'create', context.defaultSiteId, site.id);
+      
       res.status(201).json(site);
     } catch (error: any) {
       console.error("Error creating site:", error);
@@ -206,6 +230,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Site not found" });
       }
       
+      notifyChange('sites', 'update', context.defaultSiteId, siteId);
+      
       res.json(updatedSite);
     } catch (error: any) {
       console.error("Error updating site:", error);
@@ -240,6 +266,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!deleted) {
         return res.status(404).json({ message: "Site not found" });
       }
+      
+      notifyChange('sites', 'delete', context.defaultSiteId, siteId);
       
       res.status(204).send();
     } catch (error) {
@@ -488,6 +516,9 @@ DRILL-001,drill,800`;
         }, context);
       }
       
+      // Notify clients of new vehicle
+      notifyChange('vehicles', 'create', context.defaultSiteId, vehicle.id);
+      
       res.status(201).json(vehicle);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -513,6 +544,9 @@ DRILL-001,drill,800`;
       if (!vehicle) {
         return res.status(404).json({ message: "Vehicle not found" });
       }
+      
+      // Notify clients of updated vehicle
+      notifyChange('vehicles', 'update', context.defaultSiteId, vehicle.id);
       
       res.json(vehicle);
     } catch (error) {
@@ -554,6 +588,9 @@ DRILL-001,drill,800`;
       const validatedData = insertServiceRecordSchema.parse(req.body);
       const context = buildSiteAccessContext(req.user);
       const record = await storage.createServiceRecord(validatedData, context);
+      
+      notifyChange('service_records', 'create', context.defaultSiteId, record.id);
+      
       res.status(201).json(record);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -589,6 +626,8 @@ DRILL-001,drill,800`;
         return res.status(404).json({ message: "Service record not found" });
       }
       
+      notifyChange('service_records', 'update', context.defaultSiteId, req.params.id);
+      
       res.json(record);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -603,11 +642,15 @@ DRILL-001,drill,800`;
   app.delete("/api/vehicles/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const context = buildSiteAccessContext(req.user);
-      const deleted = await storage.deleteVehicle(req.params.id, context);
+      const vehicleId = req.params.id;
+      const deleted = await storage.deleteVehicle(vehicleId, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Vehicle not found" });
       }
+      
+      // Notify clients of deleted vehicle
+      notifyChange('vehicles', 'delete', context.defaultSiteId, vehicleId);
       
       res.json({ message: "Vehicle deleted successfully" });
     } catch (error) {
@@ -863,6 +906,8 @@ DRILL-001,drill,800`;
       // Seed default service schedules for the new category
       await seedDefaultServiceSchedules(name, context);
       
+      notifyChange('categories', 'create', context.defaultSiteId, category.name);
+      
       res.status(201).json(category);
     } catch (error) {
       console.error("Error creating category:", error);
@@ -900,6 +945,8 @@ DRILL-001,drill,800`;
       if (!deleted) {
         return res.status(404).json({ message: "Category not found" });
       }
+      
+      notifyChange('categories', 'delete', context.defaultSiteId, req.params.id);
       
       res.json({ message: "Category deleted successfully" });
     } catch (error) {
@@ -1267,6 +1314,9 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       const context = buildSiteAccessContext(req.user);
       const tyre = await storage.createTyre(parsed.data, context);
+      
+      notifyChange('tyres', 'create', context.defaultSiteId, tyre.id);
+      
       res.status(201).json(tyre);
     } catch (error: any) {
       console.error("Error creating tyre:", error);
@@ -1289,6 +1339,8 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       if (!deleted) {
         return res.status(404).json({ message: "Tyre not found" });
       }
+      
+      notifyChange('tyres', 'delete', context.defaultSiteId, req.params.id);
       
       res.json({ message: "Tyre deleted successfully" });
     } catch (error) {
@@ -1555,6 +1607,9 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       const context = buildSiteAccessContext(req.user);
       const battery = await storage.createBattery(parsed.data, context);
+      
+      notifyChange('batteries', 'create', context.defaultSiteId, battery.id);
+      
       res.status(201).json(battery);
     } catch (error: any) {
       console.error("Error creating battery:", error);
@@ -1577,6 +1632,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       if (!deleted) {
         return res.status(404).json({ message: "Battery not found" });
       }
+      
+      notifyChange('batteries', 'delete', context.defaultSiteId, req.params.id);
       
       res.json({ message: "Battery deleted successfully" });
     } catch (error) {
@@ -1724,9 +1781,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       if (processedParts.length > 0) {
         const result = await storage.createMaintenanceWithParts(processedMainData, processedParts, context);
+        notifyChange('maintenance', 'create', context.defaultSiteId, result.maintenance.id);
         res.status(201).json(result);
       } else {
         const record = await storage.createMaintenance(processedMainData, context);
+        notifyChange('maintenance', 'create', context.defaultSiteId, record.id);
         res.status(201).json({ maintenance: record, parts: [] });
       }
     } catch (error: any) {
@@ -1760,6 +1819,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         return res.status(404).json({ message: "Maintenance record not found" });
       }
       
+      notifyChange('maintenance', 'update', context.defaultSiteId, req.params.id);
+      
       res.json(record);
     } catch (error: any) {
       console.error("Error updating maintenance record:", error);
@@ -1776,6 +1837,8 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       if (!deleted) {
         return res.status(404).json({ message: "Maintenance record not found" });
       }
+      
+      notifyChange('maintenance', 'delete', context.defaultSiteId, req.params.id);
       
       res.json({ message: "Maintenance record deleted successfully" });
     } catch (error) {
@@ -1808,6 +1871,9 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       const context = buildSiteAccessContext(req.user);
       const part = await storage.createMaintenancePart(parsed.data, context);
+      
+      notifyChange('maintenance', 'update', context.defaultSiteId, maintenanceId);
+      
       res.status(201).json(part);
     } catch (error: any) {
       console.error("Error creating maintenance part:", error);
@@ -1819,11 +1885,22 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     try {
       const { id } = req.params;
       const context = buildSiteAccessContext(req.user);
+      const scope = buildSiteScope(req.user);
+      
+      // Fetch the part first to get its maintenanceId
+      const part = await storage.getMaintenancePart(id, scope);
+      
+      if (!part) {
+        return res.status(404).json({ message: "Maintenance part not found" });
+      }
+      
       const deleted = await storage.deleteMaintenancePart(id, context);
       
       if (!deleted) {
         return res.status(404).json({ message: "Maintenance part not found" });
       }
+      
+      notifyChange('maintenance', 'update', context.defaultSiteId, part.maintenanceId);
       
       res.json({ message: "Maintenance part deleted successfully" });
     } catch (error) {

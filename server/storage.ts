@@ -189,6 +189,7 @@ export interface IStorage {
   
   // Maintenance parts operations
   getMaintenanceParts(maintenanceId: string, scope: SiteScope): Promise<MaintenancePart[]>;
+  getMaintenancePart(id: string, scope: SiteScope): Promise<MaintenancePart | undefined>;
   createMaintenancePart(part: InsertMaintenancePart, context: SiteAccessContext): Promise<MaintenancePart>;
   deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean>;
   
@@ -1181,31 +1182,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMaintenanceParts(maintenanceId: string, scope: SiteScope): Promise<MaintenancePart[]> {
-    const siteFilter = this.buildSiteFilter(maintenanceParts, scope);
-    const conditions = [eq(maintenanceParts.maintenanceId, maintenanceId)];
-    if (siteFilter) {
-      conditions.push(siteFilter);
-    }
-    return await db.select().from(maintenanceParts).where(and(...conditions));
+    return await db.select().from(maintenanceParts).where(eq(maintenanceParts.maintenanceId, maintenanceId));
+  }
+
+  async getMaintenancePart(id: string, context: SiteAccessContext): Promise<MaintenancePart | undefined> {
+    const result = await db.select().from(maintenanceParts).where(eq(maintenanceParts.id, id));
+    return result[0];
   }
 
   async createMaintenancePart(part: InsertMaintenancePart, context: SiteAccessContext): Promise<MaintenancePart> {
-    const siteId = part.siteId || context.defaultSiteId;
-    if (!siteId) {
-      throw new Error("Site ID is required");
-    }
-    this.assertSiteAccess(context, siteId);
-    const result = await db.insert(maintenanceParts).values({ ...part, siteId }).returning();
+    const result = await db.insert(maintenanceParts).values(part).returning();
     return result[0];
   }
 
   async deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean> {
-    const part = await db.select().from(maintenanceParts).where(eq(maintenanceParts.id, id));
-    if (part[0]?.siteId) {
-      this.assertSiteAccess(context, part[0].siteId);
-    }
     const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
-    return result.length > 0;
+    return result[0];
   }
 
   async getMaintenanceTimeSeries(days: number, scope: SiteScope): Promise<Array<{ date: string; cost: number }>> {

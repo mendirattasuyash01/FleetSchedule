@@ -18,21 +18,29 @@ const getOidcConfig = memoize(
   { maxAge: 3600 * 1000 }
 );
 
+let sessionStore: any = null;
+
+export function getSessionStore() {
+  if (!sessionStore) {
+    const pgStore = connectPg(session);
+    sessionStore = new pgStore({
+      conString: process.env.DATABASE_URL,
+      createTableIfMissing: false,
+      ttl: 7 * 24 * 60 * 60 * 1000,
+      tableName: "sessions",
+    });
+  }
+  return sessionStore;
+}
+
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: false,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
   
   // Replit always uses HTTPS, so secure should be true
   // sameSite "none" allows cross-site requests (required for cross-device access)
   return session({
     secret: process.env.SESSION_SECRET!,
-    store: sessionStore,
+    store: getSessionStore(),
     resave: false,
     saveUninitialized: false,
     cookie: {

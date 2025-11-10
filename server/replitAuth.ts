@@ -55,6 +55,7 @@ async function upsertUser(
 ): Promise<string> {
   const ownerEmail = process.env.OWNER_EMAIL?.toLowerCase().trim();
   const userEmail = claims["email"]?.toLowerCase().trim();
+  const userId = claims["sub"];
   
   const allUsers = await storage.getAllUsers();
   const isFirstUser = allUsers.length === 0;
@@ -68,13 +69,25 @@ async function upsertUser(
   }
   
   await storage.upsertUser({
-    id: claims["sub"],
+    id: userId,
     email: claims["email"],
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
     role,
   });
+  
+  // Automatically assign new users to the default site if they're not assigned to any site
+  const DEFAULT_SITE_ID = "df22753d-785b-4883-bc26-b8337e1ebebd";
+  try {
+    const userSites = await storage.getSitesForUser(userId);
+    if (userSites.length === 0) {
+      console.log(`[Auth] Assigning new user ${userEmail} to default site`);
+      await storage.createUserSite({ userId, siteId: DEFAULT_SITE_ID });
+    }
+  } catch (error) {
+    console.error(`[Auth] Error assigning user to default site:`, error);
+  }
   
   return role;
 }

@@ -33,6 +33,7 @@ Preferred communication style: Simple, everyday language.
 - **Session Configuration** (November 2025): Fixed for cross-device compatibility with `sameSite: "none"` and `secure: true` cookies. 7-day session TTL with automatic site assignment for new users.
 - **Login/Logout Flow**: Hassle-free authentication with clear landing page, one-click login via Replit Auth (supports Google, GitHub, email), and proper logout redirect. `useAuth` hook properly handles 401 errors to prevent loading state issues.
 - **Role-Based Access Control**: Two roles (`owner`, `user`) enforced via backend middleware and influencing frontend UI. Owner determined by `OWNER_EMAIL` environment variable or first user registration.
+- **Permission System** (November 2025): Comprehensive delete protection where regular users can view and add data, but only the owner can delete/remove items. All DELETE endpoints protected with `isOwner` middleware on backend. Frontend conditionally hides delete buttons for non-owners. See `PERMISSIONS.md` for details.
 
 ### Multi-Site Architecture
 - **Overview**: Flat site architecture enabling companies to manage multiple locations with separate vehicle fleets, maintenance records, tyres, and batteries per site. Global site switching for owners, restricted access for users.

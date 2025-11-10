@@ -30,6 +30,10 @@ import {
   type InsertUserSite,
   type SiteScope,
   type SiteAccessContext,
+  type ErrorEvent,
+  type InsertErrorEvent,
+  type AiAnalysis,
+  type InsertAiAnalysis,
   vehicles,
   serviceRecords,
   serviceHistory,
@@ -42,7 +46,9 @@ import {
   tyres,
   batteries,
   maintenance,
-  maintenanceParts
+  maintenanceParts,
+  errorEvents,
+  aiAnalyses
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, inArray, desc, sql, type SQL, type AnyColumn } from "drizzle-orm";
@@ -216,6 +222,17 @@ export interface IStorage {
     topCostCategories: Array<{ category: string; totalCost: number; vehicleCount: number }>;
     recentHighCostRecords: Array<{ vehicleId: string; partName: string; cost: number; date: Date; daysAgo: number }>;
   }>;
+  
+  // AI Maintenance operations
+  createErrorEvent(event: InsertErrorEvent): Promise<ErrorEvent>;
+  getErrorEvents(limit?: number): Promise<ErrorEvent[]>;
+  getErrorEventById(id: string): Promise<ErrorEvent | null>;
+  updateErrorEventStatus(id: string, status: string): Promise<void>;
+  createAiAnalysis(analysis: InsertAiAnalysis): Promise<AiAnalysis>;
+  getAiAnalysesByErrorId(errorEventId: string): Promise<AiAnalysis[]>;
+  getAllAiAnalyses(limit?: number): Promise<AiAnalysis[]>;
+  updateAiAnalysisStatus(id: string, status: string, appliedAt?: Date, failureReason?: string): Promise<void>;
+  getErrorEventsWithAnalyses(limit?: number): Promise<Array<ErrorEvent & { analyses: AiAnalysis[] }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1395,6 +1412,88 @@ export class DatabaseStorage implements IStorage {
         };
       }),
     };
+  }
+
+  async createErrorEvent(event: InsertErrorEvent): Promise<ErrorEvent> {
+    const result = await db.insert(errorEvents).values(event).returning();
+    return result[0];
+  }
+
+  async getErrorEvents(limit: number = 100): Promise<ErrorEvent[]> {
+    return await db
+      .select()
+      .from(errorEvents)
+      .orderBy(desc(errorEvents.createdAt))
+      .limit(limit);
+  }
+
+  async getErrorEventById(id: string): Promise<ErrorEvent | null> {
+    const result = await db
+      .select()
+      .from(errorEvents)
+      .where(eq(errorEvents.id, id))
+      .limit(1);
+    return result[0] || null;
+  }
+
+  async updateErrorEventStatus(id: string, status: string): Promise<void> {
+    await db
+      .update(errorEvents)
+      .set({ status })
+      .where(eq(errorEvents.id, id));
+  }
+
+  async createAiAnalysis(analysis: InsertAiAnalysis): Promise<AiAnalysis> {
+    const result = await db.insert(aiAnalyses).values(analysis).returning();
+    return result[0];
+  }
+
+  async getAiAnalysesByErrorId(errorEventId: string): Promise<AiAnalysis[]> {
+    return await db
+      .select()
+      .from(aiAnalyses)
+      .where(eq(aiAnalyses.errorEventId, errorEventId))
+      .orderBy(desc(aiAnalyses.createdAt));
+  }
+
+  async getAllAiAnalyses(limit: number = 100): Promise<AiAnalysis[]> {
+    return await db
+      .select()
+      .from(aiAnalyses)
+      .orderBy(desc(aiAnalyses.createdAt))
+      .limit(limit);
+  }
+
+  async updateAiAnalysisStatus(
+    id: string,
+    status: string,
+    appliedAt?: Date,
+    failureReason?: string
+  ): Promise<void> {
+    await db
+      .update(aiAnalyses)
+      .set({
+        status,
+        appliedAt: appliedAt || null,
+        failureReason: failureReason || null,
+      })
+      .where(eq(aiAnalyses.id, id));
+  }
+
+  async getErrorEventsWithAnalyses(limit: number = 50): Promise<Array<ErrorEvent & { analyses: AiAnalysis[] }>> {
+    const events = await this.getErrorEvents(limit);
+    
+    const eventsWithAnalyses = await Promise.all(
+      events.map(async (event) => {
+        const analyses = await this.getAiAnalysesByErrorId(event.id);
+        return {
+          ...event,
+          analyses,
+        };
+      })
+    );
+
+    return eventsWithAnalyses;
   }
 }
 

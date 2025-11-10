@@ -309,6 +309,57 @@ export const insertUserSiteSchema = createInsertSchema(userSites).omit({
   createdAt: true,
 });
 
+// AI Maintenance System Tables
+export const errorEvents = pgTable(
+  "error_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    errorType: text("error_type").notNull(), // 'server', 'database', 'frontend', 'websocket'
+    severity: text("severity").notNull(), // 'critical', 'warning', 'info'
+    message: text("message").notNull(),
+    stackTrace: text("stack_trace"),
+    context: jsonb("context"), // Additional error context (request, user, etc.)
+    status: text("status").notNull().default("pending"), // 'pending', 'analyzed', 'fixed', 'ignored'
+    isCritical: boolean("is_critical").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("IDX_error_events_created_at").on(table.createdAt),
+    index("IDX_error_events_status").on(table.status),
+    index("IDX_error_events_severity").on(table.severity),
+  ]
+);
+
+export const aiAnalyses = pgTable(
+  "ai_analyses",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    errorEventId: varchar("error_event_id").references(() => errorEvents.id, { onDelete: "cascade" }),
+    analysisType: text("analysis_type").notNull(), // 'auto-fix', 'suggestion'
+    rootCause: text("root_cause"),
+    suggestedFix: text("suggested_fix").notNull(),
+    confidence: numeric("confidence", { precision: 5, scale: 2 }), // 0-100
+    appliedAt: timestamp("applied_at"),
+    status: text("status").notNull().default("pending"), // 'pending', 'applied', 'rejected', 'failed'
+    failureReason: text("failure_reason"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("IDX_ai_analyses_error_event").on(table.errorEventId),
+    index("IDX_ai_analyses_created_at").on(table.createdAt),
+  ]
+);
+
+export const insertErrorEventSchema = createInsertSchema(errorEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiAnalysisSchema = createInsertSchema(aiAnalyses).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertServiceRecord = z.infer<typeof insertServiceRecordSchema>;
@@ -339,3 +390,7 @@ export type InsertSite = z.infer<typeof insertSiteSchema>;
 export type SiteCreateInput = z.infer<typeof siteCreateInputSchema>;
 export type UserSite = typeof userSites.$inferSelect;
 export type InsertUserSite = z.infer<typeof insertUserSiteSchema>;
+export type ErrorEvent = typeof errorEvents.$inferSelect;
+export type InsertErrorEvent = z.infer<typeof insertErrorEventSchema>;
+export type AiAnalysis = typeof aiAnalyses.$inferSelect;
+export type InsertAiAnalysis = z.infer<typeof insertAiAnalysisSchema>;

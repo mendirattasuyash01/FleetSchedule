@@ -115,12 +115,46 @@ export interface IStorage {
   deleteTyre(id: string, context: SiteAccessContext): Promise<boolean>;
   getTyreStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
   
+  // Tyre analytics operations
+  getTyreTimeSeries(days: number, scope: SiteScope): Promise<Array<{
+    date: string;
+    count: number;
+  }>>;
+  getTyreCategoryStats(scope: SiteScope): Promise<Array<{
+    category: string;
+    totalReplacements: number;
+    recentReplacements: number;
+    vehicleCount: number;
+  }>>;
+  getTyreInsights(scope: SiteScope): Promise<{
+    topReplacementVehicles: Array<{ vehicleId: string; category: string; totalReplacements: number }>;
+    topReplacementCategories: Array<{ category: string; totalReplacements: number; vehicleCount: number }>;
+    recentReplacements: Array<{ vehicleId: string; newTyreNo: string; fittingDate: Date; daysAgo: number }>;
+  }>;
+  
   // Battery operations
   getAllBatteries(scope: SiteScope): Promise<Battery[]>;
   getBattery(id: string, context: SiteAccessContext): Promise<Battery | undefined>;
   createBattery(battery: InsertBattery, context: SiteAccessContext): Promise<Battery>;
   deleteBattery(id: string, context: SiteAccessContext): Promise<boolean>;
   getBatteryStats(scope: SiteScope): Promise<{ recent: number; medium: number; old: number }>;
+  
+  // Battery analytics operations
+  getBatteryTimeSeries(days: number, scope: SiteScope): Promise<Array<{
+    date: string;
+    count: number;
+  }>>;
+  getBatteryCategoryStats(scope: SiteScope): Promise<Array<{
+    category: string;
+    totalReplacements: number;
+    recentReplacements: number;
+    vehicleCount: number;
+  }>>;
+  getBatteryInsights(scope: SiteScope): Promise<{
+    topReplacementVehicles: Array<{ vehicleId: string; category: string; totalReplacements: number }>;
+    topReplacementCategories: Array<{ category: string; totalReplacements: number; vehicleCount: number }>;
+    recentReplacements: Array<{ vehicleId: string; newBatteryNo: string; fittingDate: Date; daysAgo: number }>;
+  }>;
   
   // Maintenance operations
   getAllMaintenance(scope: SiteScope): Promise<Maintenance[]>;
@@ -638,6 +672,142 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getTyreTimeSeries(days: number, scope: SiteScope): Promise<Array<{ date: string; count: number }>> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    const siteFilter = this.buildSiteFilter(tyres, scope);
+
+    const recordsQuery = db
+      .select({
+        fittingDate: tyres.fittingDate,
+      })
+      .from(tyres)
+      .where(sql`${tyres.fittingDate} >= ${cutoffDate}`)
+      .$dynamic();
+    
+    const records = siteFilter 
+      ? await recordsQuery.where(and(sql`${tyres.fittingDate} >= ${cutoffDate}`, siteFilter))
+      : await recordsQuery;
+
+    const countByDate = new Map<string, number>();
+
+    for (const record of records) {
+      const dateStr = record.fittingDate.toISOString().split('T')[0];
+      countByDate.set(dateStr, (countByDate.get(dateStr) || 0) + 1);
+    }
+
+    const result = Array.from(countByDate.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return result;
+  }
+
+  async getTyreCategoryStats(scope: SiteScope): Promise<Array<{
+    category: string;
+    totalReplacements: number;
+    recentReplacements: number;
+    vehicleCount: number;
+  }>> {
+    const siteFilter = this.buildSiteFilter(tyres, scope);
+    const query = db
+      .select({
+        category: tyres.category,
+        totalReplacements: sql<number>`COUNT(*)`,
+        recentReplacements: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '30 days')`,
+        vehicleCount: sql<number>`COUNT(DISTINCT vehicle_id)`,
+      })
+      .from(tyres)
+      .groupBy(tyres.category)
+      .$dynamic();
+
+    const result = siteFilter ? await query.where(siteFilter) : await query;
+
+    return result.map(r => ({
+      category: r.category,
+      totalReplacements: Number(r.totalReplacements),
+      recentReplacements: Number(r.recentReplacements),
+      vehicleCount: Number(r.vehicleCount),
+    }));
+  }
+
+  async getTyreInsights(scope: SiteScope): Promise<{
+    topReplacementVehicles: Array<{ vehicleId: string; category: string; totalReplacements: number }>;
+    topReplacementCategories: Array<{ category: string; totalReplacements: number; vehicleCount: number }>;
+    recentReplacements: Array<{ vehicleId: string; newTyreNo: string; fittingDate: Date; daysAgo: number }>;
+  }> {
+    const siteFilter = this.buildSiteFilter(tyres, scope);
+
+    const topVehiclesQuery = db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        category: vehicles.category,
+        totalReplacements: sql<number>`COUNT(${tyres.id})`,
+      })
+      .from(tyres)
+      .leftJoin(vehicles, eq(tyres.vehicleId, vehicles.id))
+      .groupBy(vehicles.vehicleId, vehicles.category)
+      .orderBy(desc(sql<number>`COUNT(${tyres.id})`))
+      .limit(10)
+      .$dynamic();
+
+    const topVehicles = siteFilter 
+      ? await topVehiclesQuery.where(siteFilter)
+      : await topVehiclesQuery;
+
+    const topCategoriesQuery = db
+      .select({
+        category: tyres.category,
+        totalReplacements: sql<number>`COUNT(*)`,
+        vehicleCount: sql<number>`COUNT(DISTINCT vehicle_id)`,
+      })
+      .from(tyres)
+      .groupBy(tyres.category)
+      .orderBy(desc(sql<number>`COUNT(*)`))
+      .limit(5)
+      .$dynamic();
+
+    const topCategories = siteFilter 
+      ? await topCategoriesQuery.where(siteFilter)
+      : await topCategoriesQuery;
+
+    const recentQuery = db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        newTyreNo: tyres.newTyreNo,
+        fittingDate: tyres.fittingDate,
+        daysAgo: sql<number>`EXTRACT(DAY FROM NOW() - ${tyres.fittingDate})`,
+      })
+      .from(tyres)
+      .leftJoin(vehicles, eq(tyres.vehicleId, vehicles.id))
+      .orderBy(desc(tyres.fittingDate))
+      .limit(10)
+      .$dynamic();
+
+    const recentReplacements = siteFilter 
+      ? await recentQuery.where(siteFilter)
+      : await recentQuery;
+
+    return {
+      topReplacementVehicles: topVehicles.map(v => ({
+        vehicleId: v.vehicleId || '',
+        category: v.category || '',
+        totalReplacements: Number(v.totalReplacements),
+      })),
+      topReplacementCategories: topCategories.map(c => ({
+        category: c.category,
+        totalReplacements: Number(c.totalReplacements),
+        vehicleCount: Number(c.vehicleCount),
+      })),
+      recentReplacements: recentReplacements.map(r => ({
+        vehicleId: r.vehicleId || '',
+        newTyreNo: r.newTyreNo || '',
+        fittingDate: r.fittingDate,
+        daysAgo: Number(r.daysAgo),
+      })),
+    };
+  }
+
   async getAllBatteries(scope: SiteScope): Promise<Battery[]> {
     const siteFilter = this.buildSiteFilter(batteries, scope);
     return siteFilter ? await db.select().from(batteries).where(siteFilter) : await db.select().from(batteries);
@@ -683,6 +853,142 @@ export class DatabaseStorage implements IStorage {
       recent: Number(result[0]?.recent || 0),
       medium: Number(result[0]?.medium || 0),
       old: Number(result[0]?.old || 0),
+    };
+  }
+
+  async getBatteryTimeSeries(days: number, scope: SiteScope): Promise<Array<{ date: string; count: number }>> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    const siteFilter = this.buildSiteFilter(batteries, scope);
+
+    const recordsQuery = db
+      .select({
+        fittingDate: batteries.fittingDate,
+      })
+      .from(batteries)
+      .where(sql`${batteries.fittingDate} >= ${cutoffDate}`)
+      .$dynamic();
+    
+    const records = siteFilter 
+      ? await recordsQuery.where(and(sql`${batteries.fittingDate} >= ${cutoffDate}`, siteFilter))
+      : await recordsQuery;
+
+    const countByDate = new Map<string, number>();
+
+    for (const record of records) {
+      const dateStr = record.fittingDate.toISOString().split('T')[0];
+      countByDate.set(dateStr, (countByDate.get(dateStr) || 0) + 1);
+    }
+
+    const result = Array.from(countByDate.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    return result;
+  }
+
+  async getBatteryCategoryStats(scope: SiteScope): Promise<Array<{
+    category: string;
+    totalReplacements: number;
+    recentReplacements: number;
+    vehicleCount: number;
+  }>> {
+    const siteFilter = this.buildSiteFilter(batteries, scope);
+    const query = db
+      .select({
+        category: batteries.category,
+        totalReplacements: sql<number>`COUNT(*)`,
+        recentReplacements: sql<number>`COUNT(*) FILTER (WHERE fitting_date >= NOW() - INTERVAL '30 days')`,
+        vehicleCount: sql<number>`COUNT(DISTINCT vehicle_id)`,
+      })
+      .from(batteries)
+      .groupBy(batteries.category)
+      .$dynamic();
+
+    const result = siteFilter ? await query.where(siteFilter) : await query;
+
+    return result.map(r => ({
+      category: r.category,
+      totalReplacements: Number(r.totalReplacements),
+      recentReplacements: Number(r.recentReplacements),
+      vehicleCount: Number(r.vehicleCount),
+    }));
+  }
+
+  async getBatteryInsights(scope: SiteScope): Promise<{
+    topReplacementVehicles: Array<{ vehicleId: string; category: string; totalReplacements: number }>;
+    topReplacementCategories: Array<{ category: string; totalReplacements: number; vehicleCount: number }>;
+    recentReplacements: Array<{ vehicleId: string; newBatteryNo: string; fittingDate: Date; daysAgo: number }>;
+  }> {
+    const siteFilter = this.buildSiteFilter(batteries, scope);
+
+    const topVehiclesQuery = db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        category: vehicles.category,
+        totalReplacements: sql<number>`COUNT(${batteries.id})`,
+      })
+      .from(batteries)
+      .leftJoin(vehicles, eq(batteries.vehicleId, vehicles.id))
+      .groupBy(vehicles.vehicleId, vehicles.category)
+      .orderBy(desc(sql<number>`COUNT(${batteries.id})`))
+      .limit(10)
+      .$dynamic();
+
+    const topVehicles = siteFilter 
+      ? await topVehiclesQuery.where(siteFilter)
+      : await topVehiclesQuery;
+
+    const topCategoriesQuery = db
+      .select({
+        category: batteries.category,
+        totalReplacements: sql<number>`COUNT(*)`,
+        vehicleCount: sql<number>`COUNT(DISTINCT vehicle_id)`,
+      })
+      .from(batteries)
+      .groupBy(batteries.category)
+      .orderBy(desc(sql<number>`COUNT(*)`))
+      .limit(5)
+      .$dynamic();
+
+    const topCategories = siteFilter 
+      ? await topCategoriesQuery.where(siteFilter)
+      : await topCategoriesQuery;
+
+    const recentQuery = db
+      .select({
+        vehicleId: vehicles.vehicleId,
+        newBatteryNo: batteries.newBatteryNo,
+        fittingDate: batteries.fittingDate,
+        daysAgo: sql<number>`EXTRACT(DAY FROM NOW() - ${batteries.fittingDate})`,
+      })
+      .from(batteries)
+      .leftJoin(vehicles, eq(batteries.vehicleId, vehicles.id))
+      .orderBy(desc(batteries.fittingDate))
+      .limit(10)
+      .$dynamic();
+
+    const recentReplacements = siteFilter 
+      ? await recentQuery.where(siteFilter)
+      : await recentQuery;
+
+    return {
+      topReplacementVehicles: topVehicles.map(v => ({
+        vehicleId: v.vehicleId || '',
+        category: v.category || '',
+        totalReplacements: Number(v.totalReplacements),
+      })),
+      topReplacementCategories: topCategories.map(c => ({
+        category: c.category,
+        totalReplacements: Number(c.totalReplacements),
+        vehicleCount: Number(c.vehicleCount),
+      })),
+      recentReplacements: recentReplacements.map(r => ({
+        vehicleId: r.vehicleId || '',
+        newBatteryNo: r.newBatteryNo || '',
+        fittingDate: r.fittingDate,
+        daysAgo: Number(r.daysAgo),
+      })),
     };
   }
 

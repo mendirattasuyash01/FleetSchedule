@@ -14,6 +14,7 @@ import Landing from "@/pages/Landing";
 import Tyres from "@/pages/Tyres";
 import Batteries from "@/pages/Batteries";
 import Maintenance from "@/pages/Maintenance";
+import AIMaintenance from "@/pages/AIMaintenance";
 import TyreAnalyticsPage from "@/pages/tyres/TyreAnalyticsPage";
 import BatteryAnalyticsPage from "@/pages/batteries/BatteryAnalyticsPage";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,6 +33,7 @@ function Router() {
       <Route path="/batteries/analytics" component={BatteryAnalyticsPage} />
       <Route path="/batteries" component={Batteries} />
       <Route path="/maintenance" component={Maintenance} />
+      <Route path="/ai-maintenance" component={AIMaintenance} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

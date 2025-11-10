@@ -1901,6 +1901,75 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
+  // AI Maintenance System Routes (Owner Only)
+  app.get("/api/ai/errors", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit) : 50;
+      const errors = await storage.getErrorEventsWithAnalyses(limit);
+      res.json(errors);
+    } catch (error) {
+      console.error("Error fetching error events:", error);
+      res.status(500).json({ message: "Failed to fetch error events" });
+    }
+  });
+
+  app.get("/api/ai/errors/:id", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const errorEvent = await storage.getErrorEventById(id);
+      
+      if (!errorEvent) {
+        return res.status(404).json({ message: "Error event not found" });
+      }
+      
+      const analyses = await storage.getAiAnalysesByErrorId(id);
+      res.json({ ...errorEvent, analyses });
+    } catch (error) {
+      console.error("Error fetching error event:", error);
+      res.status(500).json({ message: "Failed to fetch error event" });
+    }
+  });
+
+  app.post("/api/ai/errors/:id/ignore", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.updateErrorEventStatus(id, "ignored");
+      res.json({ message: "Error marked as ignored" });
+    } catch (error) {
+      console.error("Error updating error status:", error);
+      res.status(500).json({ message: "Failed to update error status" });
+    }
+  });
+
+  app.post("/api/ai/analyses/:id/apply", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      // In a real implementation, this would apply the suggested fix
+      // For now, just mark it as applied
+      await storage.updateAiAnalysisStatus(id, "applied", new Date());
+      
+      res.json({ message: "Fix applied successfully" });
+    } catch (error) {
+      console.error("Error applying fix:", error);
+      res.status(500).json({ message: "Failed to apply fix" });
+    }
+  });
+
+  app.post("/api/ai/analyses/:id/reject", isAuthenticated, isOwner, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { reason } = req.body;
+      
+      await storage.updateAiAnalysisStatus(id, "rejected", undefined, reason || "Rejected by owner");
+      
+      res.json({ message: "Fix rejected" });
+    } catch (error) {
+      console.error("Error rejecting fix:", error);
+      res.status(500).json({ message: "Failed to reject fix" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

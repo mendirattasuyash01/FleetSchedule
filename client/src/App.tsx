@@ -14,6 +14,8 @@ import Landing from "@/pages/Landing";
 import Tyres from "@/pages/Tyres";
 import Batteries from "@/pages/Batteries";
 import Maintenance from "@/pages/Maintenance";
+import TyreAnalyticsPage from "@/pages/tyres/TyreAnalyticsPage";
+import BatteryAnalyticsPage from "@/pages/batteries/BatteryAnalyticsPage";
 import { useAuth } from "@/hooks/useAuth";
 import { SiteProvider } from "@/contexts/SiteContext";
 import { SiteSelector } from "@/components/SiteSelector";
@@ -23,7 +25,9 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/tyres/analytics" component={TyreAnalyticsPage} />
       <Route path="/tyres" component={Tyres} />
+      <Route path="/batteries/analytics" component={BatteryAnalyticsPage} />
       <Route path="/batteries" component={Batteries} />
       <Route path="/maintenance" component={Maintenance} />
       <Route path="/settings" component={Settings} />

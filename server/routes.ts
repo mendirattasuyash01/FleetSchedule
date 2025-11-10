@@ -9,6 +9,11 @@ import * as XLSX from "xlsx";
 import { setupAuth, isAuthenticated, isOwner } from "./replitAuth";
 
 function buildSiteScope(user: any, siteId?: string): SiteScope {
+  //  Ensure middleware has loaded site info
+  if (!user.allowedSites) {
+    throw new Error("Site access not initialized - loadUserSites middleware must run first");
+  }
+  
   if (user.role === "owner") {
     // Owners can see all sites or a specific site
     return {
@@ -16,20 +21,82 @@ function buildSiteScope(user: any, siteId?: string): SiteScope {
       siteId: siteId || undefined,
     };
   } else {
-    // Non-owners must have a specific site (default for now)
+    // Non-owners: validate siteId is in their allowed sites
+    const allowedSites = user.allowedSites;
+    
+    if (siteId && !allowedSites.includes(siteId)) {
+      throw new Error("Access denied: You do not have permission to access this site");
+    }
+    
+    const validatedSiteId = siteId || (allowedSites.length > 0 ? allowedSites[0] : undefined);
+    
     return {
       includeAll: false,
-      siteId: siteId || "df22753d-785b-4883-bc26-b8337e1ebebd", // Default site ID
+      siteId: validatedSiteId,
     };
   }
 }
 
+// Middleware to load user's allowed sites and attach to request
+async function loadUserSites(req: any, res: any, next: any) {
+  if (!req.user) {
+    return next();
+  }
+  
+  try {
+    if (req.user.role === "owner") {
+      // Owners can access all sites
+      req.user.allowedSites = [];
+    } else {
+      // Regular users - fetch their allowed sites
+      const userSites = await storage.getSitesForUser(req.user.claims.sub);
+      req.user.allowedSites = userSites.map((site: any) => site.id);
+      
+      // If no sites assigned, deny access
+      if (req.user.allowedSites.length === 0) {
+        res.status(403).json({ 
+          message: "Access denied: No sites assigned to your account. Please contact the owner to get site access." 
+        });
+        return;
+      }
+    }
+    next();
+  } catch (error) {
+    console.error("Error loading user sites:", error);
+    next(error);
+  }
+}
+
 function buildSiteAccessContext(user: any, siteId?: string): SiteAccessContext {
-  const defaultSiteId = siteId || "df22753d-785b-4883-bc26-b8337e1ebebd";
+  // Ensure middleware has loaded site info
+  if (!user.allowedSites) {
+    throw new Error("Site access not initialized - loadUserSites middleware must run first");
+  }
+  
+  const allowedSites = user.allowedSites;
+  
+  // For owners, allowedSiteIds is empty (they can access all sites)
+  if (user.role === "owner") {
+    const defaultSiteId = siteId || DEFAULT_SITE_ID;
+    return {
+      userId: user.id,
+      role: user.role,
+      allowedSiteIds: [],
+      defaultSiteId,
+    };
+  }
+  
+  // For regular users, validate siteId is in their allowed sites
+  if (siteId && !allowedSites.includes(siteId)) {
+    throw new Error("Access denied: You do not have permission to access this site");
+  }
+  
+  const defaultSiteId = siteId || (allowedSites.length > 0 ? allowedSites[0] : DEFAULT_SITE_ID);
+  
   return {
     userId: user.id,
     role: user.role,
-    allowedSiteIds: user.role === "owner" ? [] : [defaultSiteId],
+    allowedSiteIds: allowedSites,
     defaultSiteId,
   };
 }
@@ -63,8 +130,11 @@ const upload = multer({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+  
+  // Register site-loading middleware for all authenticated routes
+  app.use('/api', isAuthenticated, loadUserSites);
 
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  app.get('/api/auth/user', async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const user = await storage.getUser(userId);

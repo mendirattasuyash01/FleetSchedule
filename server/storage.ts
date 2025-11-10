@@ -25,6 +25,7 @@ import {
   type InsertMaintenancePart,
   type Site,
   type InsertSite,
+  type SiteCreateInput,
   type UserSite,
   type InsertUserSite,
   type SiteScope,
@@ -53,7 +54,7 @@ export interface IStorage {
   getSite(id: string, context: SiteAccessContext): Promise<Site | undefined>;
   getSitesForUser(userId: string): Promise<Site[]>;
   getSiteById(id: string): Promise<Site | undefined>;
-  createSite(site: InsertSite, context: SiteAccessContext): Promise<Site>;
+  createSite(site: SiteCreateInput, context: SiteAccessContext): Promise<Site>;
   createUserSite(data: InsertUserSite): Promise<UserSite>;
   updateSite(id: string, data: Partial<InsertSite>, context: SiteAccessContext): Promise<Site | undefined>;
   deleteSite(id: string, context: SiteAccessContext): Promise<boolean>;
@@ -274,7 +275,7 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async createSite(site: InsertSite, context: SiteAccessContext): Promise<Site> {
+  async createSite(site: SiteCreateInput, context: SiteAccessContext): Promise<Site> {
     if (context.role !== "owner") {
       throw new Error("Only owners can create sites");
     }
@@ -1185,7 +1186,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(maintenanceParts).where(eq(maintenanceParts.maintenanceId, maintenanceId));
   }
 
-  async getMaintenancePart(id: string, context: SiteAccessContext): Promise<MaintenancePart | undefined> {
+  async getMaintenancePart(id: string, scope: SiteScope): Promise<MaintenancePart | undefined> {
     const result = await db.select().from(maintenanceParts).where(eq(maintenanceParts.id, id));
     return result[0];
   }
@@ -1197,7 +1198,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteMaintenancePart(id: string, context: SiteAccessContext): Promise<boolean> {
     const result = await db.delete(maintenanceParts).where(eq(maintenanceParts.id, id)).returning();
-    return result[0];
+    return result.length > 0;
   }
 
   async getMaintenanceTimeSeries(days: number, scope: SiteScope): Promise<Array<{ date: string; cost: number }>> {

@@ -21,6 +21,7 @@ import { SiteProvider } from "@/contexts/SiteContext";
 import { SiteSelector } from "@/components/SiteSelector";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { UserAccountDisplay } from "@/components/UserAccountDisplay";
+import { useWebSocket } from "@/hooks/useWebSocket";
 
 function Router() {
   return (
@@ -58,6 +59,9 @@ function App() {
 function AuthenticatedLayout({ style }: { style: any }) {
   const { isAuthenticated, isLoading } = useAuth();
   const isMobile = useIsMobile();
+  
+  // Initialize WebSocket for real-time updates (only when authenticated)
+  useWebSocket();
 
   // Show loading state
   if (isLoading) {

@@ -1150,6 +1150,43 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     }
   });
 
+  app.get("/api/tyres/analytics/timeseries", isAuthenticated, async (req: any, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const timeseries = await storage.getTyreTimeSeries(days, scope);
+      res.json(timeseries);
+    } catch (error) {
+      console.error("Error fetching tyre time series:", error);
+      res.status(500).json({ message: "Failed to fetch tyre time series" });
+    }
+  });
+
+  app.get("/api/tyres/analytics/categories", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const categoryStats = await storage.getTyreCategoryStats(scope);
+      res.json(categoryStats);
+    } catch (error) {
+      console.error("Error fetching tyre category statistics:", error);
+      res.status(500).json({ message: "Failed to fetch tyre category statistics" });
+    }
+  });
+
+  app.get("/api/tyres/analytics/insights", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const insights = await storage.getTyreInsights(scope);
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching tyre insights:", error);
+      res.status(500).json({ message: "Failed to fetch tyre insights" });
+    }
+  });
+
   app.post("/api/tyres", isAuthenticated, async (req: any, res) => {
     try {
       const parsed = insertTyreSchema.safeParse(req.body);
@@ -1398,6 +1435,43 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
     } catch (error) {
       console.error("Error fetching battery details:", error);
       res.status(500).json({ message: "Failed to fetch battery details" });
+    }
+  });
+
+  app.get("/api/batteries/analytics/timeseries", isAuthenticated, async (req: any, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const timeseries = await storage.getBatteryTimeSeries(days, scope);
+      res.json(timeseries);
+    } catch (error) {
+      console.error("Error fetching battery time series:", error);
+      res.status(500).json({ message: "Failed to fetch battery time series" });
+    }
+  });
+
+  app.get("/api/batteries/analytics/categories", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const categoryStats = await storage.getBatteryCategoryStats(scope);
+      res.json(categoryStats);
+    } catch (error) {
+      console.error("Error fetching battery category statistics:", error);
+      res.status(500).json({ message: "Failed to fetch battery category statistics" });
+    }
+  });
+
+  app.get("/api/batteries/analytics/insights", isAuthenticated, async (req: any, res) => {
+    try {
+      const siteId = req.query.siteId as string | undefined;
+      const scope = buildSiteScope(req.user, siteId);
+      const insights = await storage.getBatteryInsights(scope);
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching battery insights:", error);
+      res.status(500).json({ message: "Failed to fetch battery insights" });
     }
   });
 

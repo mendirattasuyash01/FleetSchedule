@@ -63,6 +63,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { ServiceStatus } from "@/components/ServiceStatusBadge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -71,6 +77,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertVehicleSchema } from "@shared/schema";
 import { z } from "zod";
+import { TyreAnalyticsDashboard } from "@/pages/tyres/components/TyreAnalyticsDashboard";
+import { BatteryAnalyticsDashboard } from "@/pages/batteries/components/BatteryAnalyticsDashboard";
 
 interface ApiVehicle {
   id: string;
@@ -192,8 +200,10 @@ function ConsumableSection({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {items.map((item) => {
-                    const key = type === 'tyre' ? item.tyreId : item.batteryId;
+                  {items.map((item, idx) => {
+                    const key = type === 'tyre' 
+                      ? (item.tyreId || `${type}-${item.vehicleDbId}-${idx}`)
+                      : (item.batteryId || `${type}-${item.vehicleDbId}-${idx}`);
                     return (
                       <TableRow key={key} data-testid={`row-${type}-${item.vehicleId}`}>
                         <TableCell className="font-medium">{item.vehicleId}</TableCell>
@@ -223,6 +233,7 @@ export default function Dashboard() {
   const { toast } = useToast();
   const { isOwner } = useAuth();
   const { selectedSiteId } = useSite();
+  const [selectedTab, setSelectedTab] = useState<'fleet' | 'tyres' | 'batteries'>('fleet');
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>("all");
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -655,6 +666,16 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <Tabs value={selectedTab} onValueChange={(v) => setSelectedTab(v as 'fleet' | 'tyres' | 'batteries')}>
+        <div className="container mx-auto px-6 pt-4">
+          <TabsList className="grid w-full max-w-md grid-cols-3">
+            <TabsTrigger value="fleet" data-testid="tab-fleet">Fleet Overview</TabsTrigger>
+            <TabsTrigger value="tyres" data-testid="tab-tyres">Tyres</TabsTrigger>
+            <TabsTrigger value="batteries" data-testid="tab-batteries">Batteries</TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="fleet">
       <div className="container mx-auto px-6 py-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatusCard 
@@ -824,6 +845,16 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      </TabsContent>
+
+      <TabsContent value="tyres" className="container mx-auto px-6 py-6">
+        <TyreAnalyticsDashboard selectedSiteId={selectedSiteId} />
+      </TabsContent>
+
+      <TabsContent value="batteries" className="container mx-auto px-6 py-6">
+        <BatteryAnalyticsDashboard selectedSiteId={selectedSiteId} />
+      </TabsContent>
+      </Tabs>
 
       <UpdateHoursDialog
         open={updateDialogOpen}

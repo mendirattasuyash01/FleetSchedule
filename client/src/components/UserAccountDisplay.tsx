@@ -2,11 +2,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { User } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMobile } from "@/hooks/use-mobile";
 
 export function UserAccountDisplay() {
   const { user, isOwner } = useAuth();
-  const isMobile = useIsMobile();
+  const isMobile = useMobile();
 
   if (!user) return null;
 

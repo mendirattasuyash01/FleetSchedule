@@ -19,7 +19,7 @@ import BatteryAnalyticsPage from "@/pages/batteries/BatteryAnalyticsPage";
 import { useAuth } from "@/hooks/useAuth";
 import { SiteProvider } from "@/contexts/SiteContext";
 import { SiteSelector } from "@/components/SiteSelector";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMobile } from "@/hooks/use-mobile";
 import { UserAccountDisplay } from "@/components/UserAccountDisplay";
 
 function Router() {
@@ -57,7 +57,7 @@ function App() {
 
 function AuthenticatedLayout({ style }: { style: any }) {
   const { isAuthenticated, isLoading } = useAuth();
-  const isMobile = useIsMobile();
+  const isMobile = useMobile();
 
   // Show loading state
   if (isLoading) {

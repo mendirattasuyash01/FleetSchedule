@@ -3,6 +3,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { parse as parseCookie } from "cookie";
 import { unsign } from "cookie-signature";
 import { getSessionStore } from "./replitAuth";
+import type { IStorage } from "./storage";
 
 export type BroadcastMessage = {
   type: 'data_updated';
@@ -21,8 +22,10 @@ type ClientMetadata = {
 
 let wss: WebSocketServer | null = null;
 const clients = new Map<WebSocket, ClientMetadata>();
+let storage: IStorage | null = null;
 
-export function setupWebSocket(server: HttpServer) {
+export function setupWebSocket(server: HttpServer, storageInstance: IStorage) {
+  storage = storageInstance;
   wss = new WebSocketServer({ 
     server, 
     path: '/ws',
@@ -116,7 +119,7 @@ export function setupWebSocket(server: HttpServer) {
     }
   });
 
-  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  wss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     const user = (req as any).user;
     
     if (!user) {
@@ -124,15 +127,37 @@ export function setupWebSocket(server: HttpServer) {
       return;
     }
 
+    // Load allowed sites for the user
+    let allowedSiteIds: string[] = [];
+    try {
+      if (user.role === 'owner') {
+        // Owners can access all sites
+        allowedSiteIds = [];
+      } else {
+        // Regular users - fetch their allowed sites
+        if (!storage) {
+          console.error('[WebSocket] Storage not initialized');
+          ws.close(1011, 'Internal Server Error');
+          return;
+        }
+        const userSites = await storage.getSitesForUser(user.claims.sub);
+        allowedSiteIds = userSites.map((site: any) => site.id);
+      }
+    } catch (error) {
+      console.error('[WebSocket] Error loading user sites:', error);
+      ws.close(1011, 'Internal Server Error');
+      return;
+    }
+
     const metadata: ClientMetadata = {
       ws,
       userId: user.id,
       role: user.role,
-      allowedSiteIds: user.allowedSiteIds || [],
+      allowedSiteIds,
     };
 
     clients.set(ws, metadata);
-    console.log(`[WebSocket] Client connected: ${user.email} (${user.role})`);
+    console.log(`[WebSocket] Client connected: ${user.email} (${user.role}) with ${allowedSiteIds.length} sites`);
 
     ws.on('close', () => {
       console.log(`[WebSocket] Client disconnected: ${user.email}`);

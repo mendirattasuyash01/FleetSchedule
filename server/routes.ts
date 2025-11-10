@@ -9,6 +9,9 @@ import * as XLSX from "xlsx";
 import { setupAuth, isAuthenticated, isOwner } from "./replitAuth";
 import { setupWebSocket, broadcast } from "./websocket";
 
+// Export storage for use in other modules
+export { storage };
+
 function buildSiteScope(user: any, siteId?: string): SiteScope {
   //  Ensure middleware has loaded site info
   if (!user.allowedSites) {

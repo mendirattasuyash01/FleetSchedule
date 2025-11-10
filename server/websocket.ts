@@ -1,6 +1,7 @@
 import { Server as HttpServer, IncomingMessage } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { parse as parseCookie } from "cookie";
+import { unsign } from "cookie-signature";
 import { getSessionStore } from "./replitAuth";
 
 export type BroadcastMessage = {
@@ -26,7 +27,16 @@ export function setupWebSocket(server: HttpServer) {
     server, 
     path: '/ws',
     verifyClient: (info, callback) => {
-      console.log('[WebSocket] Verifying client connection');
+      console.log('[WebSocket] Incoming connection to:', info.req.url);
+      
+      // Allow Vite HMR WebSocket to bypass auth
+      if (info.req.url !== '/ws') {
+        console.log('[WebSocket] Bypassing auth for non-/ws path');
+        callback(true);
+        return;
+      }
+      
+      console.log('[WebSocket] Verifying client connection for /ws path');
       
       // Parse session cookie to authenticate
       const cookies = info.req.headers.cookie;
@@ -39,20 +49,36 @@ export function setupWebSocket(server: HttpServer) {
       const parsed = parseCookie(cookies);
       console.log('[WebSocket] Cookies parsed:', Object.keys(parsed));
       
-      const sessionCookie = parsed['connect.sid'];
+      let sessionCookie = parsed['connect.sid'];
       if (!sessionCookie) {
         console.log('[WebSocket] No connect.sid cookie');
         callback(false, 401, 'Unauthorized');
         return;
       }
       
-      const sessionId = sessionCookie.split('s:')[1]?.split('.')[0];
-      if (!sessionId) {
-        console.log('[WebSocket] Invalid session cookie format');
+      // Decode if percent-encoded
+      try {
+        sessionCookie = decodeURIComponent(sessionCookie);
+      } catch (e) {
+        console.log('[WebSocket] Cookie decode error:', e);
+      }
+      
+      // Unsign the cookie
+      const sessionSecret = process.env.SESSION_SECRET;
+      if (!sessionSecret) {
+        console.error('[WebSocket] SESSION_SECRET not configured');
+        callback(false, 500, 'Internal Server Error');
+        return;
+      }
+      
+      const unsigned = unsign(sessionCookie.slice(2), sessionSecret);
+      if (!unsigned) {
+        console.log('[WebSocket] Cookie signature validation failed');
         callback(false, 401, 'Unauthorized');
         return;
       }
-
+      
+      const sessionId = unsigned;
       console.log('[WebSocket] Session ID:', sessionId.substring(0, 10) + '...');
 
       // Verify session

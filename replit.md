@@ -56,9 +56,20 @@ Preferred communication style: Simple, everyday language.
     - Cost Breakdown Table: Per-vehicle analysis with clickable rows for detailed part-wise breakdown.
 - **Dashboard Statistics for Consumables**: Fleet Consumables section on dashboard displays time-based statistics for tyre and battery replacements across different time buckets (Recent, Medium, Old) with detailed vehicle-level information.
 
+## Real-Time Updates (November 2025)
+- **WebSocket Integration**: Authenticated WebSocket server for real-time cross-device data synchronization.
+- **Implementation**: 
+  - Server: ws library with session-based authentication and site-scoped broadcasting
+  - Client: Auto-reconnecting hook with exponential backoff and cache invalidation
+  - Coverage: All data mutations (vehicles, tyres, batteries, maintenance, categories, sites, service records)
+- **Setup**: WebSocket server initialized after Vite to avoid HMR conflicts
+- **Broadcasts**: All POST/PUT/DELETE endpoints broadcast changes to connected clients
+- **Cache Management**: TanStack Query automatically refetches data on WebSocket updates
+
 ## External Dependencies
 - **Database Service**: Neon PostgreSQL.
 - **UI Libraries**: Radix UI primitives, Lucide React (icons), date-fns.
 - **Development Tools**: TypeScript, tsx, esbuild, Drizzle Kit, Multer (file uploads).
 - **Form Handling**: React Hook Form, Zod, @hookform/resolvers.
 - **Authentication**: Replit Auth.
+- **Real-Time**: WebSocket (ws), cookie parsing for WebSocket auth.

@@ -191,7 +191,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await storage.createUserSite({ userId, siteId: site.id });
       
-      notifyChange('sites', 'create', context.defaultSiteId, site.id);
+      notifyChange('sites', 'create', site.id, site.id);
       
       res.status(201).json(site);
     } catch (error: any) {
@@ -331,8 +331,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse CSV files
       else {
         const csvContent = req.file.buffer.toString('utf-8');
-        const lines = csvContent.split('\n').filter(line => line.trim());
-        rows = lines.map(line => line.split(',').map(v => v.trim()));
+        const lines = csvContent.split('\n').filter((line: string) => line.trim());
+        rows = lines.map((line: string) => line.split(',').map((v: string) => v.trim()));
       }
       
       if (rows.length < 2) {
@@ -495,7 +495,7 @@ DRILL-001,drill,800`;
       const scope = buildSiteScope(req.user);
       
       // Validate that the category exists
-      const category = await storage.getCategory(validatedData.category, context);
+      const category = await storage.getCategory(validatedData.category);
       if (!category) {
         return res.status(400).json({ message: "Invalid category. Please select a valid category." });
       }
@@ -503,7 +503,7 @@ DRILL-001,drill,800`;
       const vehicle = await storage.createVehicle(validatedData, context);
       
       // Get service schedules for this category
-      const schedules = await storage.getCategoryServiceSchedules(validatedData.category, scope);
+      const schedules = await storage.getCategoryServiceSchedules(validatedData.category);
       
       // Create service records based on category schedules
       for (const schedule of schedules) {
@@ -662,9 +662,7 @@ DRILL-001,drill,800`;
   // Cloud Integrations - Get all integrations
   app.get("/api/settings/integrations", isAuthenticated, isOwner, async (req: any, res) => {
     try {
-      const scope = buildSiteScope(req.user);
-      const context = buildSiteAccessContext(req.user);
-      let integrations = await storage.getAllCloudIntegrations(scope);
+      let integrations = await storage.getAllCloudIntegrations();
       
       // Initialize default integrations if they don't exist
       const providers = ["google-sheets", "onedrive"];
@@ -675,12 +673,12 @@ DRILL-001,drill,800`;
             provider,
             status: "disconnected",
             autoSyncEnabled: false,
-          }, context);
+          });
         }
       }
       
       // Fetch again to include newly created ones
-      integrations = await storage.getAllCloudIntegrations(scope);
+      integrations = await storage.getAllCloudIntegrations();
       res.json(integrations);
     } catch (error) {
       console.error("Error fetching cloud integrations:", error);
@@ -822,7 +820,7 @@ DRILL-001,drill,800`;
     ],
   };
 
-  async function seedDefaultServiceSchedules(categoryName: string, context: SiteAccessContext) {
+  async function seedDefaultServiceSchedules(categoryName: string) {
     const schedules = DEFAULT_SCHEDULES_BY_CATEGORY[categoryName] || DEFAULT_SCHEDULES_BY_CATEGORY.default;
     
     for (const schedule of schedules) {
@@ -830,17 +828,14 @@ DRILL-001,drill,800`;
         categoryName,
         serviceType: schedule.serviceType,
         interval: schedule.interval,
-      }, context);
+      });
     }
   }
 
   // Categories - Get all categories
   app.get("/api/categories", isAuthenticated, async (req: any, res) => {
     try {
-      const siteId = req.query.siteId as string | undefined;
-      const scope = buildSiteScope(req.user, siteId);
-      const context = buildSiteAccessContext(req.user, siteId);
-      let allCategories = await storage.getAllCategories(scope);
+      let allCategories = await storage.getAllCategories();
       
       // Initialize default categories if none exist
       if (allCategories.length === 0) {
@@ -854,11 +849,11 @@ DRILL-001,drill,800`;
         ];
         
         for (const category of defaultCategories) {
-          await storage.createCategory(category, context);
-          await seedDefaultServiceSchedules(category.name, context);
+          await storage.createCategory(category);
+          await seedDefaultServiceSchedules(category.name);
         }
         
-        allCategories = await storage.getAllCategories(scope);
+        allCategories = await storage.getAllCategories();
       }
       
       res.json(allCategories);
@@ -896,15 +891,15 @@ DRILL-001,drill,800`;
       }
       
       // Check if category already exists
-      const existing = await storage.getCategory(name, context);
+      const existing = await storage.getCategory(name);
       if (existing) {
         return res.status(409).json({ message: "Category already exists" });
       }
       
-      const category = await storage.createCategory({ name, displayName }, context);
+      const category = await storage.createCategory({ name, displayName });
       
       // Seed default service schedules for the new category
-      await seedDefaultServiceSchedules(name, context);
+      await seedDefaultServiceSchedules(name);
       
       notifyChange('categories', 'create', context.defaultSiteId, category.name);
       
@@ -923,7 +918,7 @@ DRILL-001,drill,800`;
       const context = buildSiteAccessContext(req.user);
       
       // Find the category to get its name for vehicle check
-      const allCategories = await storage.getAllCategories(scope);
+      const allCategories = await storage.getAllCategories();
       const categoryToDelete = allCategories.find(c => c.id === id);
       
       if (!categoryToDelete) {
@@ -940,7 +935,7 @@ DRILL-001,drill,800`;
         });
       }
       
-      const deleted = await storage.deleteCategory(id, context);
+      const deleted = await storage.deleteCategory(id);
       
       if (!deleted) {
         return res.status(404).json({ message: "Category not found" });
@@ -959,8 +954,7 @@ DRILL-001,drill,800`;
   app.get("/api/categories/:categoryName/schedules", isAuthenticated, async (req: any, res) => {
     try {
       const { categoryName } = req.params;
-      const scope = buildSiteScope(req.user);
-      const schedules = await storage.getCategoryServiceSchedules(categoryName, scope);
+      const schedules = await storage.getCategoryServiceSchedules(categoryName);
       res.json(schedules);
     } catch (error) {
       console.error("Error fetching category schedules:", error);
@@ -973,7 +967,6 @@ DRILL-001,drill,800`;
     try {
       const { categoryName } = req.params;
       const { serviceType, interval } = req.body;
-      const context = buildSiteAccessContext(req.user);
 
       if (!serviceType || !interval || interval <= 0) {
         return res.status(400).json({ message: "Invalid service type or interval" });
@@ -983,7 +976,7 @@ DRILL-001,drill,800`;
         categoryName,
         serviceType,
         interval,
-      }, context);
+      });
 
       res.json(schedule);
     } catch (error) {
@@ -997,13 +990,12 @@ DRILL-001,drill,800`;
     try {
       const { id } = req.params;
       const { serviceType, interval } = req.body;
-      const context = buildSiteAccessContext(req.user);
 
-      const updateData: Partial<InsertCategoryServiceSchedule> = {};
+      const updateData: Record<string, any> = {};
       if (serviceType) updateData.serviceType = serviceType;
       if (interval) updateData.interval = interval;
 
-      const schedule = await storage.updateCategoryServiceSchedule(id, updateData, context);
+      const schedule = await storage.updateCategoryServiceSchedule(id, updateData);
       
       if (!schedule) {
         return res.status(404).json({ message: "Schedule not found" });
@@ -1020,8 +1012,7 @@ DRILL-001,drill,800`;
   app.delete("/api/categories/:categoryName/schedules/:id", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { id } = req.params;
-      const context = buildSiteAccessContext(req.user);
-      const deleted = await storage.deleteCategoryServiceSchedule(id, context);
+      const deleted = await storage.deleteCategoryServiceSchedule(id);
       
       if (!deleted) {
         return res.status(404).json({ message: "Schedule not found" });
@@ -1038,17 +1029,15 @@ DRILL-001,drill,800`;
   app.post("/api/categories/:categoryName/schedules/restore-defaults", isAuthenticated, isOwner, async (req: any, res) => {
     try {
       const { categoryName } = req.params;
-      const context = buildSiteAccessContext(req.user);
-      const scope = buildSiteScope(req.user);
       
       // Delete existing schedules
-      await storage.deleteCategoryServiceSchedules(categoryName, context);
+      await storage.deleteCategoryServiceSchedules(categoryName);
       
       // Seed default schedules
-      await seedDefaultServiceSchedules(categoryName, context);
+      await seedDefaultServiceSchedules(categoryName);
       
       // Return updated schedules
-      const schedules = await storage.getCategoryServiceSchedules(categoryName, scope);
+      const schedules = await storage.getCategoryServiceSchedules(categoryName);
       res.json(schedules);
     } catch (error) {
       console.error("Error restoring default schedules:", error);
@@ -1112,13 +1101,13 @@ TYR-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
       } else {
         const csvText = req.file.buffer.toString('utf-8');
-        const lines = csvText.split('\n').filter(line => line.trim());
-        const headers = lines[0].split(',').map(h => h.trim());
+        const lines = csvText.split('\n').filter((line: string) => line.trim());
+        const headers = lines[0].split(',').map((h: string) => h.trim());
         
-        data = lines.slice(1).map(line => {
-          const values = line.split(',').map(v => v.trim());
+        data = lines.slice(1).map((line: string) => {
+          const values = line.split(',').map((v: string) => v.trim());
           const obj: any = {};
-          headers.forEach((header, index) => {
+          headers.forEach((header: string, index: number) => {
             obj[header] = values[index] || '';
           });
           return obj;
@@ -1405,13 +1394,13 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
         data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
       } else {
         const csvText = req.file.buffer.toString('utf-8');
-        const lines = csvText.split('\n').filter(line => line.trim());
-        const headers = lines[0].split(',').map(h => h.trim());
+        const lines = csvText.split('\n').filter((line: string) => line.trim());
+        const headers = lines[0].split(',').map((h: string) => h.trim());
         
-        data = lines.slice(1).map(line => {
-          const values = line.split(',').map(v => v.trim());
+        data = lines.slice(1).map((line: string) => {
+          const values = line.split(',').map((v: string) => v.trim());
           const obj: any = {};
-          headers.forEach((header, index) => {
+          headers.forEach((header: string, index: number) => {
             obj[header] = values[index] || '';
           });
           return obj;
@@ -1768,15 +1757,15 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       const context = buildSiteAccessContext(req.user);
       const { additionalParts = [], ...mainData } = parsed.data;
       
-      // Convert empty price strings to null
+      // Convert empty price strings to undefined
       const processedMainData = {
         ...mainData,
-        price: mainData.price && mainData.price.trim() !== "" ? mainData.price : null,
+        price: mainData.price && mainData.price.trim() !== "" ? mainData.price : undefined,
       };
       
       const processedParts = additionalParts.map(part => ({
         ...part,
-        price: part.price && part.price.trim() !== "" ? part.price : null,
+        price: part.price && part.price.trim() !== "" ? part.price : undefined,
       }));
       
       if (processedParts.length > 0) {
@@ -1805,11 +1794,11 @@ BAT-2024-002,,2024-11-05,,tipper,TIPPER-001`;
       
       const context = buildSiteAccessContext(req.user);
       
-      // Convert empty price strings to null
+      // Convert empty price strings to undefined
       const processedData = {
         ...parsed.data,
         ...(parsed.data.price !== undefined && {
-          price: parsed.data.price && parsed.data.price.trim() !== "" ? parsed.data.price : null,
+          price: parsed.data.price && parsed.data.price.trim() !== "" ? parsed.data.price : undefined,
         }),
       };
       

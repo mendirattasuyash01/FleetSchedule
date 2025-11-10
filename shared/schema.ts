@@ -300,6 +300,10 @@ export const insertSiteSchema = createInsertSchema(sites).omit({
 
 export const updateSiteSchema = insertSiteSchema.partial();
 
+export const siteCreateInputSchema = insertSiteSchema.extend({
+  ownerId: z.string(),
+});
+
 export const insertUserSiteSchema = createInsertSchema(userSites).omit({
   id: true,
   createdAt: true,
@@ -332,5 +336,6 @@ export type MaintenancePart = typeof maintenanceParts.$inferSelect;
 export type InsertMaintenancePart = z.infer<typeof insertMaintenancePartSchema>;
 export type Site = typeof sites.$inferSelect;
 export type InsertSite = z.infer<typeof insertSiteSchema>;
+export type SiteCreateInput = z.infer<typeof siteCreateInputSchema>;
 export type UserSite = typeof userSites.$inferSelect;
 export type InsertUserSite = z.infer<typeof insertUserSiteSchema>;

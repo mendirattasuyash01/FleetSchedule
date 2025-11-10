@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { SiteProvider } from "@/contexts/SiteContext";
 import { SiteSelector } from "@/components/SiteSelector";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { UserAccountDisplay } from "@/components/UserAccountDisplay";
 
 function Router() {
   return (
@@ -88,9 +89,9 @@ function AuthenticatedLayout({ style }: { style: any }) {
         <AppSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
           <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b p-3 sm:p-4 gap-2 sm:gap-4">
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
-              <h1 className="font-semibold text-sm sm:text-base">SKY Fleet</h1>
+              <UserAccountDisplay />
             </div>
             <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
               <SiteSelector />

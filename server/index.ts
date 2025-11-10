@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes, storage } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { errorMiddleware, setupUnhandledRejectionHandler } from "./errorMonitor";
 
 const app = express();
 
@@ -49,6 +50,9 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
+  // AI-powered error monitoring middleware
+  app.use(errorMiddleware(storage));
+
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -77,6 +81,9 @@ app.use((req, res, next) => {
   // Set up WebSocket AFTER Vite to avoid HMR hijacking the upgrade event
   const { setupWebSocket } = await import("./websocket");
   setupWebSocket(server, storage);
+
+  // Set up global error handlers for unhandled rejections and exceptions
+  setupUnhandledRejectionHandler(storage);
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
   // Other ports are firewalled. Default to 5000 if not specified.
